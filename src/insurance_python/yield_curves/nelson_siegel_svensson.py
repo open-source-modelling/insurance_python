@@ -1,5 +1,7 @@
 """Nelson-Siegel-Svensson model of the yield curve."""
 
+from typing import Sequence
+
 import numpy as np
 from scipy.optimize import minimize
 
@@ -63,7 +65,7 @@ def nss_curve(T, beta0: float, beta1: float, beta2: float, beta3: float, lambda0
 
     return beta0 + beta1*alpha1 + beta2*alpha2 + beta3*alpha3
 
-def nss_loss(params: list, TimeVec, YieldVec):
+def nss_loss(params: Sequence[float] | np.ndarray, TimeVec, YieldVec):
     """
     Sum of squared differences between the Nelson-Siegel-Svensson curve and observed rates.
 
@@ -95,7 +97,7 @@ def nss_loss(params: list, TimeVec, YieldVec):
 
     return np.sum((nss_curve(TimeVec, params[0], params[1], params[2], params[3], params[4], params[5])-YieldVec)**2)
 
-def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, TimeVec, YieldVec) -> list:
+def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, TimeVec, YieldVec) -> np.ndarray:
     """
     Fit the Nelson-Siegel-Svensson parameters to observed rates.
 

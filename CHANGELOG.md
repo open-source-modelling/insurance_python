@@ -11,7 +11,7 @@ The models are now one installable Python package, `insurance-python`, imported 
 ### Added
 
 - `pyproject.toml`, so the package installs with `pip install .` (or `pip install -e ".[plot]"` while developing).
-  It needs Python 3.11 or later, NumPy 2.0 or later, SciPy and pandas.
+  It needs Python 3.11 or later, NumPy 2.0, SciPy 1.13 and pandas 2.2.2 or later.
 - Optional extras: `plot` (matplotlib and seaborn, needed only by the plotting methods of `SSA`), `dev` (test and
   build tools) and `docs` (the documentation site).
 - Every name is imported from the top of the package, for example `from insurance_python import sw_calibrate`.
@@ -44,9 +44,10 @@ The models are now one installable Python package, `insurance-python`, imported 
 
 ### Deprecated
 
-These names will be removed in a future release. Each one warns and calls the new name.
+These names will be removed in a future release. Each one can still be imported from `insurance_python` (for
+example `from insurance_python import SWCalibrate`) or from its module, and warns when it is called.
 
-| Old name | New name | Module |
+| Old name | New name | Module in `insurance_python` |
 |----------|----------|--------|
 | `SWHeart` | `wilson_kernel` | `yield_curves.smith_wilson` |
 | `SWCalibrate` | `sw_calibrate` | `yield_curves.smith_wilson` |

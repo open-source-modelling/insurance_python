@@ -1,5 +1,3 @@
-numpy>=2.0
-pandas
-scipy>=1.7
-matplotlib
-seaborn
+# Installs this package with its plotting extra, in editable mode, from the root of the repository.
+# The dependencies themselves are listed in pyproject.toml.
+-e .[plot]

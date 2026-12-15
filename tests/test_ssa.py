@@ -98,7 +98,8 @@ def test_backtest(series, q):
 # Plot labels describe what is plotted: the in-sample L actually used, and which eigen-triples were used
 def test_crossval_plot_titles(series):
     s = SSA(series, 60) # the 90% in-sample part has 108 observations, so its L is reduced to 54
-    s.crossval_r0(0.9, 5, "on")
+    with pytest.warns(UserWarning, match="Reducing it to 54"):
+        s.crossval_r0(0.9, 5, "on")
     assert plt.gca().get_title() == "Cross-validation of r with L = 54"
     assert plt.gca().get_xlabel() == "r (number of eigen-triples)"
     s.crossval_L0(3, 0.9, 5, "on")

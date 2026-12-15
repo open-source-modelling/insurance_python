@@ -233,7 +233,7 @@ def optimal_block_length(data: np.ndarray) ->float:
         if Bstar>bmax:
             Bstar = bmax
     else:
-        Bstar = 1
+        Bstar = 1.0
     return Bstar
 
 

@@ -31,12 +31,12 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=2.0",
-    "scipy>=1.7",
-    "pandas",
+    "scipy>=1.13",
+    "pandas>=2.2.2",
 ]
 
 [project.optional-dependencies]
-plot = ["matplotlib", "seaborn"]
+plot = ["matplotlib>=3.9", "seaborn>=0.13"]
 dev = ["pytest", "pytest-cov", "ruff", "mypy", "build", "twine", "nbclient", "ipykernel"]
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
@@ -53,18 +53,19 @@ packages = ["src/insurance_python"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "src/insurance_python",
-    "tests",
-    "docs",
-    "mkdocs.yml",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE",
-    "CITATION.cff",
-    "pyproject.toml",
+    "/src/insurance_python",
+    "/tests",
+    "/docs",
+    "/mkdocs.yml",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/CITATION.cff",
+    "/pyproject.toml",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
-addopts = "--doctest-modules"
+# importlib: run the tests against the installed package, also when the source files are next to it (an sdist)
+addopts = "--doctest-modules --import-mode=importlib"
 doctest_optionflags = ["NORMALIZE_WHITESPACE"]

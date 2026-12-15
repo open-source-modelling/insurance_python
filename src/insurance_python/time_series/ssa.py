@@ -1,8 +1,10 @@
 """Singular spectrum analysis (SSA) of time series: decomposition, reconstruction and forecasting."""
 
-import numpy as np
 import importlib
 import warnings
+from typing import Optional
+
+import numpy as np
 
 from .._random import as_generator
 
@@ -106,7 +108,7 @@ class SSA:
     ((1, 64), (2, 4), (50, 4))
     """
 
-    def __init__(self, x: np.ndarray, L0: int, rng=None):
+    def __init__(self, x: np.ndarray, L0: Optional[int], rng=None):
     
         # Random numbers for the residual bootstrap of forecast (None, an integer seed or a numpy.random.Generator;
         # None uses NumPy's global random state, so np.random.seed still works)
@@ -200,7 +202,8 @@ class SSA:
         N2 = np.floor(self.N /2)
 
         if L>N2:
-            warnings.warn(f"L0 = {L} is larger than half the number of observations, N/2 = {int(N2)}. Reducing it to {int(N2)}")
+            warnings.warn(f"L0 = {L} is larger than half the number of observations, N/2 = {int(N2)}. Reducing it to {int(N2)}",
+                          stacklevel=3) # point at the code that created the SSA object
             L = int(N2)
 
         return L
@@ -773,7 +776,7 @@ class SSA:
             plt.ylabel('log(RMSE)')
             plt.legend(loc='upper right')
             plt.grid(True)
-            plt.xlim([array_test[0], array_test[-1]])
+            plt.xlim([array_test[0, 0], array_test[-1, 0]]) # plain numbers: NumPy deprecates turning 1-element arrays into numbers
             plt.tight_layout()
             plt.show()
         
@@ -796,7 +799,8 @@ class SSA:
         qInSample : float, default 0.9
             Share of the observations in the in-sample part, strictly between 0 and 1.
         numTest : int, default 100
-            Number of values tested, spread evenly between ``max(r0) + 1`` and half the in-sample length.
+            Number of values tested, spread evenly from the smallest number of lags that can use the selected
+            eigen-triples (the highest selected 0-based index plus 1) to half the in-sample length.
         display : {"on", "off"}, default "on"
             "on" plots the errors (needs matplotlib).
 
@@ -856,7 +860,7 @@ class SSA:
             plt.ylabel('log(RMSE)')
             plt.legend(loc='upper right')
             plt.grid(True)
-            plt.xlim([array_test[0], array_test[-1]])
+            plt.xlim([array_test[0, 0], array_test[-1, 0]]) # plain numbers: NumPy deprecates turning 1-element arrays into numbers
             plt.tight_layout()
             plt.show()
 

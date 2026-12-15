@@ -44,6 +44,21 @@ def test_old_names_are_deprecated_aliases(module, old, new):
     assert alias.__name__ == old
 
 
+@pytest.mark.parametrize("module, old, new", OLD_NAMES)
+def test_old_names_can_be_imported_from_the_package(module, old, new):
+    mod = importlib.import_module(f"insurance_python.{module}")
+    assert getattr(insurance_python, old) is getattr(mod, old)
+
+
+def test_old_names_are_not_in_all():
+    assert not set(insurance_python._DEPRECATED_NAMES) & set(insurance_python.__all__)
+
+
+def test_unknown_name_raises_attribute_error():
+    with pytest.raises(AttributeError, match="has no attribute 'no_such_name'"):
+        _ = insurance_python.no_such_name
+
+
 def test_old_name_warns_and_gives_the_same_result():
     from insurance_python.yield_curves.smith_wilson import SWCalibrate
 
@@ -54,7 +69,7 @@ def test_old_name_warns_and_gives_the_same_result():
 
 
 def test_old_ssa_class_name_warns():
-    from insurance_python.time_series.ssa import ssaBasic
+    from insurance_python import ssaBasic
 
     with pytest.warns(DeprecationWarning, match="use SSA"):
         s = ssaBasic(np.sin(np.arange(100) / 5), 24)

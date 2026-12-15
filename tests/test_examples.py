@@ -31,7 +31,8 @@ def example(name):
 def test_example_script_runs(script):
     path = example(script)
     env = dict(os.environ, MPLBACKEND="Agg")  # no plot windows
-    subprocess.run([sys.executable, str(path)], cwd=path.parent, env=env, check=True, capture_output=True, timeout=600)
+    result = subprocess.run([sys.executable, str(path)], cwd=path.parent, env=env, capture_output=True, timeout=600)
+    assert result.returncode == 0, result.stderr.decode(errors="replace")  # show the error of a failing script
 
 
 @pytest.mark.parametrize("notebook", NOTEBOOKS)

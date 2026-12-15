@@ -1,16 +1,17 @@
 """Brownian motion: correlated multi-dimensional increments and one- or two-dimensional Wiener processes."""
 
 import warnings
-from typing import List, Union
+from typing import List, Optional, Union
 
 import numpy as np
+import numpy.typing as npt
 
 from .._random import as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["correlated_brownian_motion", "BrownianMotion"]
 
-def correlated_brownian_motion(mu:np.ndarray, E: np.ndarray, sampleSize: int, rng=None) ->np.ndarray:
+def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: int, rng=None) -> np.ndarray:
     """
     Sample increments of a correlated multi-dimensional Brownian motion.
 
@@ -135,7 +136,7 @@ class BrownianMotion():
 
         self.x0 = float(x0)
 
-    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: float = None, rng=None) -> Union[np.ndarray, List[np.ndarray]]:
+    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: Optional[float] = None, rng=None) -> Union[np.ndarray, List[np.ndarray]]:
         """
         Sample a path of one Brownian motion, or of two correlated Brownian motions.
 

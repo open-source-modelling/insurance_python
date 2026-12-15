@@ -40,9 +40,9 @@ from insurance_python import nss_curve, nss_fit
 
 TimeVec = np.array([1, 2, 5, 10, 25])
 YieldVec = np.array([0.0039, 0.0061, 0.0166, 0.0258, 0.0332])
-start = [0.1, 0.1, 0.1, 0.1, 1, 1]  # initial guess for beta0, beta1, beta2, beta3, lambda0, lambda1
 
-params = nss_fit(*start, TimeVec, YieldVec)
+# Initial guess for beta0, beta1, beta2, beta3, lambda0 and lambda1, then the observed data
+params = nss_fit(0.1, 0.1, 0.1, 0.1, 1, 1, TimeVec, YieldVec)
 
 TimeResultVec = np.array([1, 2, 5, 10, 25, 30, 31])
 print(nss_curve(TimeResultVec, *params).round(4))

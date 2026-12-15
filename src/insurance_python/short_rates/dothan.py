@@ -8,7 +8,7 @@ from .._deprecation import deprecated_alias
 
 __all__ = ["simulate_dothan_one_factor"]
 
-def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: int = 52, dt = 0.1, rng=None) -> pd.DataFrame:
+def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
     """
     Simulate a path of the short rate with the one-factor Dothan model.
 

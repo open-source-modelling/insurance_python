@@ -65,8 +65,9 @@ python examples/smith_wilson/main.py
 
 ## Coming from version 1.0.0
 
-The functions were renamed to snake_case, for example `SWCalibrate` is now `sw_calibrate`. The old names still work
-but give a `DeprecationWarning`. The [changelog](changelog.md) lists every rename.
+The functions were renamed to snake_case, for example `SWCalibrate` is now `sw_calibrate`. The old names still work,
+for example `from insurance_python import SWCalibrate`, but give a `DeprecationWarning` when they are called. The
+[changelog](changelog.md) lists every rename.
 
 ## Building this documentation
 

@@ -24,5 +24,5 @@ Every function that draws random numbers takes an `rng` argument:
 
 ## Old names
 
-The functions were renamed to snake_case. The old names, such as `SWCalibrate` or `ssaBasic`, still work but give a
-`DeprecationWarning`, and will be removed in a future release. The [changelog](../changelog.md) lists every rename.
+The functions were renamed to snake_case. The old names, such as `SWCalibrate` or `ssaBasic`, can still be imported
+from `insurance_python` and still work, but give a `DeprecationWarning` and will be removed in a future release. The [changelog](../changelog.md) lists every rename.

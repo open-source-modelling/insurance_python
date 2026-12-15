@@ -1,7 +1,7 @@
 <div align="center">
   <a href="https://github.com/open-source-modelling" target="_blank">
     <picture>
-      <img src="images/OSM_logo.jpeg" width=280 alt="Logo"/>
+      <img src="https://raw.githubusercontent.com/open-source-modelling/insurance_python/main/images/OSM_logo.jpeg" width=280 alt="Logo"/>
     </picture>
   </a>
 </div>
@@ -80,16 +80,16 @@ curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
 
 ## Documentation
 
-Each algorithm in the table above links to its page in the [docs](docs) folder, which explains the method and has a worked example. The [API reference](docs/api/index.md) is generated from the docstrings in the code. To read the documentation as a website, install the `docs` extra and start a local server from the root of the repository:
+Each algorithm in the table above links to its page in the [docs](https://github.com/open-source-modelling/insurance_python/tree/main/docs) folder, which explains the method and has a worked example. The [API reference](https://github.com/open-source-modelling/insurance_python/blob/main/docs/api/index.md) is generated from the docstrings in the code. To read the documentation as a website, install the `docs` extra and start a local server from the root of the repository:
 
 ```bash
 pip install -e ".[docs]"
 mkdocs serve
 ```
 
-The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`); the old names still work but give a `DeprecationWarning`. The [changelog](CHANGELOG.md) lists every rename.
+The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`). The old names still work, for example `from insurance_python import SWCalibrate`, but give a `DeprecationWarning`. The [changelog](https://github.com/open-source-modelling/insurance_python/blob/main/CHANGELOG.md) lists every rename.
 
-The [examples](examples) folder has scripts, notebooks and data that use the package. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`.
+The [examples](https://github.com/open-source-modelling/insurance_python/tree/main/examples) folder has scripts, notebooks and data that use the package. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`.
 
 ## Development
 
