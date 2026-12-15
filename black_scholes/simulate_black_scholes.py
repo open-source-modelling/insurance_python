@@ -47,7 +47,9 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     Reference:
     For more information, see: https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_model 
     """
-    
+    if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
+        raise ValueError("T and dt must be positive numbers")
+
     N = int(round(T / dt))  # number of steps. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
     if N < 1 or not np.isclose(N * dt, T):
         raise ValueError("T must be a positive multiple of dt")
