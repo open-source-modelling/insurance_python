@@ -3,11 +3,12 @@
 import numpy as np
 import pandas as pd
 
+from .._random import as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["simulate_hull_white_one_factor"]
 
-def simulate_hull_white_one_factor(a: float, sigma: float, t, f) ->pd.DataFrame:
+def simulate_hull_white_one_factor(a: float, sigma: float, t, f, rng=None) ->pd.DataFrame:
     """ Simulates a temporal series of interest rates using the One Factor Hull-White model
      Form of the model is dr_{t} = [theta(t) - a * r_{t}] dt + sigma * dW_{t}, where theta(t) is chosen so that
      the model reproduces today's term structure of interest rates
@@ -25,6 +26,7 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t, f) ->pd.DataFrame:
        t (array of floats): times at which the output is generated, in years from today. They must be non-negative and strictly increasing.
                             With t[0] = 0 the first value is today's short rate f(0,0); if the grid starts later, the first value is already random.
        f (array of floats): today's instantaneous forward rates f(0,t) for the times in t.
+       rng (None, int or numpy.random.Generator): None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
 
      Returns:
        N x 1 Pandas DataFrame where index is modeling time and values are a realisation of the short rate.
@@ -54,6 +56,7 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t, f) ->pd.DataFrame:
      For more information see https://en.wikipedia.org/wiki/Hull-White_model
     """
 
+    rng = as_generator(rng)
     if not a > 0:
         raise ValueError("a must be positive") # a = 0 is a different model (Ho-Lee) that needs other formulas
     t = np.asarray(t, dtype=float)
@@ -70,7 +73,7 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t, f) ->pd.DataFrame:
         deltat = t[el] - t_prev
         mean = x_prev * np.exp(-a*deltat)
         var = sigma**2/(2*a) * (1 - np.exp(-2*a*deltat))
-        x[el] = np.random.normal(mean, np.sqrt(var))
+        x[el] = rng.normal(mean, np.sqrt(var))
         x_prev, t_prev = x[el], t[el]
     r = x + alpha
 

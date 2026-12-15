@@ -14,16 +14,16 @@ def test_T_not_multiple_of_dt_raises():
 
 # The old normal approximation gave negative rates on most paths with a large volatility
 def test_rates_stay_positive_with_large_volatility():
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     for _ in range(50):
-        out = simulate_dothan_one_factor(0.05, 0.1, 1.0, 10, 1.0)
+        out = simulate_dothan_one_factor(0.05, 0.1, 1.0, 10, 1.0, rng=rng)
         assert (out["Interest Rate"].values > 0).all()
 
 # dr = -a r dt + sigma r dW: log(r(t+dt) / r(t)) is normal with mean (-a - sigma^2/2) dt and variance sigma^2 dt
 def test_log_increments_have_gbm_moments():
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     a, sigma, dt = 0.1, 0.2, 0.1
-    out = simulate_dothan_one_factor(0.05, a, sigma, 2000, dt)
+    out = simulate_dothan_one_factor(0.05, a, sigma, 2000, dt, rng=rng)
     log_increments = np.diff(np.log(out["Interest Rate"].values))
     assert np.mean(log_increments) == pytest.approx((-a - 0.5 * sigma**2) * dt, abs=0.002)
     assert np.var(log_increments) == pytest.approx(sigma**2 * dt, rel=0.05)
@@ -36,8 +36,8 @@ def test_log_increments_have_gbm_moments():
 # keeps only two or three significant digits and the log increments would be wrong
 def test_each_step_has_the_exact_lognormal_distribution():
     r0, a, sigma, T, dt, n_paths = 0.05, 0.1, 0.3, 25, 0.25, 200
-    np.random.seed(0)
-    paths = np.array([simulate_dothan_one_factor(r0, a, sigma, T, dt)["Interest Rate"].values for _ in range(n_paths)])
+    rng = np.random.default_rng(0)
+    paths = np.array([simulate_dothan_one_factor(r0, a, sigma, T, dt, rng=rng)["Interest Rate"].values for _ in range(n_paths)])
     z = (np.diff(np.log(paths), axis=1) - (-a - sigma**2 / 2) * dt) / (sigma * np.sqrt(dt))
     n = z.size
     # Tolerances are 4 standard errors: 1 / sqrt(n) for the mean and the autocorrelation, 1 / sqrt(2 n) for the standard deviation
@@ -54,8 +54,8 @@ def test_each_step_has_the_exact_lognormal_distribution():
 # independent of the previous one
 def test_many_paths_have_the_exact_lognormal_distribution_at_every_time():
     r0, a, sigma, T, dt, n_paths = 0.05, 0.5, 0.3, 2, 0.5, 2000
-    np.random.seed(0)
-    paths = np.array([simulate_dothan_one_factor(r0, a, sigma, T, dt)["Interest Rate"].values for _ in range(n_paths)])
+    rng = np.random.default_rng(0)
+    paths = np.array([simulate_dothan_one_factor(r0, a, sigma, T, dt, rng=rng)["Interest Rate"].values for _ in range(n_paths)])
     t = np.arange(0, T + dt / 2, dt)[1:]
     r, log_r = paths[:, 1:], np.log(paths[:, 1:])
     assert np.all(paths[:, 0] == r0)

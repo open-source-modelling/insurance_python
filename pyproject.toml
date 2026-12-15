@@ -60,3 +60,7 @@ include = [
     "CITATION.cff",
     "pyproject.toml",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+addopts = "--doctest-modules"

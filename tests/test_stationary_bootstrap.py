@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-from pathlib import Path
 from insurance_python import stationary_bootstrap
 
 
@@ -131,6 +130,6 @@ def test_sample_length_must_be_an_integer(sample_length):
 
 # NumPy integers, such as the length of another array, are valid sample lengths
 def test_numpy_integer_sample_length():
-    np.random.seed(0)
-    sample = stationary_bootstrap(np.array([1., 2., 3.]), 2.0, np.int64(5))
+    rng = np.random.default_rng(0)
+    sample = stationary_bootstrap(np.array([1., 2., 3.]), 2.0, np.int64(5), rng=rng)
     assert sample.shape == (5,)

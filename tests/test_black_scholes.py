@@ -14,8 +14,8 @@ def test_T_not_multiple_of_dt_raises():
 
 # Log returns over a step dt have variance sigma^2 * dt
 def test_log_return_variance():
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     sigma, dt = 0.3, 0.01
-    out = simulate_black_scholes(100, 0.05, sigma, 200, dt)
+    out = simulate_black_scholes(100, 0.05, sigma, 200, dt, rng=rng)
     log_returns = np.diff(np.log(out["Simulation"].values))
     assert np.var(log_returns) == pytest.approx(sigma**2 * dt, rel=0.05)

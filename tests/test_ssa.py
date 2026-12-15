@@ -10,9 +10,9 @@ warnings.filterwarnings("ignore", category=UserWarning) # plt.show() on the Agg 
 
 @pytest.fixture
 def series():
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     t = np.arange(120)
-    return 5 + 0.05*t + np.sin(2*np.pi*t/12) + 0.2*np.random.randn(120)
+    return 5 + 0.05*t + np.sin(2*np.pi*t/12) + 0.2*rng.standard_normal(120)
 
 @pytest.fixture(autouse=True)
 def close_figures():
@@ -71,8 +71,7 @@ def test_crossval_L0_does_not_add_mean_twice():
 
 # The plotted forecast mean is the mean of the bootstrap samples
 def test_fan_chart_mean(series):
-    s = SSA(series, 24)
-    np.random.seed(1)
+    s = SSA(series, 24, rng=1)
     xM, xCi, xSamp = s.forecast(3, 12, num_samp=50, display="on")
     line = [l for l in plt.gca().get_lines() if l.get_label() == "Forecast Mean"][0]
     assert np.allclose(line.get_ydata(), xSamp.mean(axis=0))
@@ -191,8 +190,7 @@ def test_scalar_r0_above_L_message(series):
 # With M = 0 the bootstrap output used to keep every column (xSamp[:, -0:] is the whole array), so the "forecast intervals"
 # covered the history. Now there is no forecast: xM is the reconstruction and xCi and xSamp have no columns
 def test_forecast_with_zero_steps(series):
-    s = SSA(series, 24)
-    np.random.seed(0)
+    s = SSA(series, 24, rng=0)
     xM, xCi, xSamp = s.forecast(3, 0, num_samp=5)
     assert np.allclose(xM, s.reconstruction(3))
     assert xCi.shape == (2, 0) and xSamp.shape == (5, 0)
@@ -202,8 +200,7 @@ def test_forecast_with_zero_steps(series):
 # The bootstrap output has M columns, also for M = 1
 @pytest.mark.parametrize("M", [1, 7])
 def test_forecast_bootstrap_has_M_columns(series, M):
-    s = SSA(series, 24)
-    np.random.seed(0)
+    s = SSA(series, 24, rng=0)
     xM, xCi, xSamp = s.forecast(3, M, num_samp=5)
     assert xM.shape == (1, series.size + M) and xCi.shape == (2, M) and xSamp.shape == (5, M)
 

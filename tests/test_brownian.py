@@ -1,26 +1,26 @@
 import numpy as np
 import pytest
-from insurance_python import correlated_brownian_motion
+from insurance_python import BrownianMotion, correlated_brownian_motion
 
 
 # An integer Variance-Covariance matrix must give the same distribution as the equivalent float matrix
 @pytest.mark.parametrize("E", [np.array([[4, 1], [1, 3]]), np.array([[4., 1.], [1., 3.]]), np.matrix('4, 1; 1, 3')])
 def test_sample_covariance_matches_input(E):
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     # the tolerances are more than 4 standard errors
     mu = np.array([1, 2])
-    Y = correlated_brownian_motion(mu, E, 200000)
+    Y = correlated_brownian_motion(mu, E, 200000, rng=rng)
     assert Y.shape == (200000, 2)
     assert np.cov(Y.T) == pytest.approx(np.asarray(E, dtype=float), abs=0.06)
     assert Y.mean(axis=0) == pytest.approx(mu, abs=0.02)
 
-# correlated_brownian_motion uses numpy's global random generator, so np.random.seed makes it reproducible
+# The same seed gives the same samples
 def test_seed_makes_samples_reproducible():
     E = np.array([[1.5, 0.8], [0.8, 2.0]])
-    np.random.seed(1)
-    a = correlated_brownian_motion([1, 0], E, 10)
-    np.random.seed(1)
-    b = correlated_brownian_motion([1, 0], E, 10)
+    rng = np.random.default_rng(1)
+    a = correlated_brownian_motion([1, 0], E, 10, rng=rng)
+    rng = np.random.default_rng(1)
+    b = correlated_brownian_motion([1, 0], E, 10, rng=rng)
     assert np.array_equal(a, b)
 
 # The Cholesky loop reads only the lower triangle. A matrix with only one triangle filled in used to be accepted:
@@ -42,18 +42,18 @@ def test_matrix_that_is_not_positive_semi_definite_raises():
                                np.array([[1., 1., 0.3], [1., 1., 0.3], [0.3, 0.3, 2.]]),
                                np.array([[0.09, 0.09], [0.09, 0.09]])])
 def test_singular_matrix_gives_the_right_covariance(E):
-    np.random.seed(0)
-    Y = correlated_brownian_motion(np.zeros(len(E)), E, 200000)
+    rng = np.random.default_rng(0)
+    Y = correlated_brownian_motion(np.zeros(len(E)), E, 200000, rng=rng)
     assert np.all(np.isfinite(Y))
     assert np.cov(Y.T) == pytest.approx(E, abs=0.02)
 
 # Lists are accepted like arrays. A list used to raise AttributeError: 'list' object has no attribute 'shape'
 def test_list_input_matches_array_input():
     E = [[1.0, 0.5], [0.5, 2.0]]
-    np.random.seed(2)
-    a = correlated_brownian_motion([1, 2], E, 20)
-    np.random.seed(2)
-    b = correlated_brownian_motion(np.array([1, 2]), np.array(E), 20)
+    rng = np.random.default_rng(2)
+    a = correlated_brownian_motion([1, 2], E, 20, rng=rng)
+    rng = np.random.default_rng(2)
+    b = correlated_brownian_motion(np.array([1, 2]), np.array(E), 20, rng=rng)
     assert np.array_equal(a, b)
 
 @pytest.mark.parametrize("mu", [[0, 0, 0], [0, 0, 0, 0]])
@@ -67,8 +67,54 @@ def test_invalid_matrix_shape_or_values_raise(E):
         correlated_brownian_motion([0, 0], E, 10)
 
 # The checks do not change the samples for a positive definite matrix: the docstring example still gives these values
+# Without rng, NumPy's global random state is used, so np.random.seed reproduces the docstring example
 def test_docstring_example_is_unchanged():
     np.random.seed(1)
     out = correlated_brownian_motion([1, 2], np.array([[1, 0.8], [0.8, 3]]), 5)
     assert np.allclose(out, [[2.62434536, 2.35967826], [0.47182825, -0.07086308], [1.86540763, -0.84336473],
                              [2.74481176, 2.22646118], [1.3190391, 1.87214124]])
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# BrownianMotion: one- and two-dimensional Wiener processes
+
+# Increments of a Brownian motion over a step dt have variance dt
+@pytest.mark.parametrize("dt", [0.1, 0.01])
+def test_wiener_increment_variance_is_dt(dt):
+    rng = np.random.default_rng(0)
+    W = BrownianMotion().generate_wiener_process(T=2000*dt, dt=dt, rng=rng)
+    assert np.var(np.diff(W)) == pytest.approx(dt, rel=0.1)
+
+# Same for both paths of the two-dimensional process, which should also have correlation rho
+def test_correlated_wiener_increments():
+    rng = np.random.default_rng(0)
+    dt = 0.01
+    rho = 0.4
+    W_1, W_2 = BrownianMotion().generate_wiener_process(T=20000*dt, dt=dt, rho=rho, rng=rng)
+    dW_1, dW_2 = np.diff(W_1), np.diff(W_2)
+    assert np.var(dW_1) == pytest.approx(dt, rel=0.05)
+    assert np.var(dW_2) == pytest.approx(dt, rel=0.05)
+    assert np.corrcoef(dW_1, dW_2)[0, 1] == pytest.approx(rho, abs=0.03)
+
+# The example in the comments of generate_wiener_process used to call it with x0 as the first argument,
+# which is T, and showed paths one point short of the time grid 0, 0.5, ..., 3
+def test_generate_wiener_process_documented_example():
+    np.random.seed(0)
+    W_1, W_2 = BrownianMotion(0).generate_wiener_process(3, 0.5, 0.4)
+    assert np.allclose(W_1, [0., 1.24737338, 1.93944564, 3.26000856, 3.93182252, 3.85883577, 3.96068996])
+    assert np.allclose(W_2, [0., 0.75828086, 2.48737454, 2.38225126, 2.55288616, 2.7897897, 3.77300833])
+
+# The method used to be called generate_weiner_process; the old name still works
+def test_old_method_name_still_works():
+    assert BrownianMotion.generate_weiner_process is BrownianMotion.generate_wiener_process
+    rng = np.random.default_rng(0)
+    old = BrownianMotion().generate_weiner_process(1, 0.1, 0.4, rng=rng)
+    rng = np.random.default_rng(0)
+    new = BrownianMotion().generate_wiener_process(1, 0.1, 0.4, rng=rng)
+    assert np.array_equal(old[0], new[0]) and np.array_equal(old[1], new[1])
+
+# The paths start at x0, also for x0 different from 0
+def test_paths_start_at_x0():
+    W = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1)
+    W_1, W_2 = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1, 0.4)
+    assert len(W) == 11 and W[0] == 0.7 and W_1[0] == 0.7 and W_2[0] == 0.7

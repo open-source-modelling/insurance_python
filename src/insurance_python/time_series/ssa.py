@@ -4,6 +4,8 @@ import numpy as np
 import importlib
 import warnings
 
+from .._random import as_generator
+
 __all__ = ["SSA"]
 
 
@@ -52,8 +54,11 @@ class SSA:
     backtest: evaluate the SSA forecast robustness by splitting the data sample into in-sample and out-of-sample sets. Perform the forecast on the in-sample data and compare the obtained forecast with the known data from the out-of-sample set.
     """
 
-    def __init__(self, x: np.ndarray, L0: int):
+    def __init__(self, x: np.ndarray, L0: int, rng=None):
     
+        # Random numbers for the residual bootstrap of forecast (None, an integer seed or a numpy.random.Generator;
+        # None uses NumPy's global random state, so np.random.seed still works)
+        self.rng = as_generator(rng)
         if not isinstance(x, np.ndarray):
             raise TypeError(f"Expected input to be a numpy.ndarray, but got {type(x).__name__}")
 
@@ -293,7 +298,7 @@ class SSA:
         
         ols_res = (xt - np.hstack((np.ones((z_len, 1)), zt)) @ beta).flatten()
         # True bootstrapping
-        random_indices = np.random.randint(0, z_len, size=(m, z_len))
+        random_indices = self.rng.integers(0, z_len, size=(m, z_len))
         R = ols_res[random_indices]
         Rz = R + np.tile(z, (m, 1))
         return Rz
@@ -578,7 +583,7 @@ class SSA:
         inX = X0[0, :numInSamp][np.newaxis, :]
         outX = X0[0, numInSamp:][np.newaxis, :]
         L0 = self.L
-        tmpSSA = SSA(inX, L0)
+        tmpSSA = SSA(inX, L0, rng=self.rng)
 
         [ft, max_r0] = tmpSSA.checkMaxSingularValues()
 
@@ -645,7 +650,7 @@ class SSA:
         outErr = np.zeros((numTest,1))
 
         for ii in range(0, numTest):
-            tmpSSA = SSA(inX, int(array_test[ii,0]))
+            tmpSSA = SSA(inX, int(array_test[ii,0]), rng=self.rng)
         
             # In-sample reconstruction error
             tmpX_in = tmpSSA.reconstruction(r0)
@@ -718,7 +723,7 @@ class SSA:
             outSampObs = numObs-inSampObs
             inX = self.x[:, :inSampObs] + self.mX
             outX = self.x[:, inSampObs:]
-            mySSA = SSA(inX, L0)
+            mySSA = SSA(inX, L0, rng=self.rng)
             # SSA forecasting
             [xF_SSA, _, _] = mySSA.forecast(r0, outSampObs, num_samp=None) # bootstrap intervals are not needed here
             xF_SSA = xF_SSA[:,inSampObs:]

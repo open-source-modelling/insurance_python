@@ -18,18 +18,18 @@ def test_deterministic_path_follows_forward_curve():
 
 # Today's short rate is f(0,0), also when the rate is random afterwards
 def test_first_value_is_todays_forward_rate():
-    np.random.seed(0)
-    out = simulate_hull_white_one_factor(0.1, 0.01, np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]))
+    rng = np.random.default_rng(0)
+    out = simulate_hull_white_one_factor(0.1, 0.01, np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]), rng=rng)
     assert out["Interest Rate"].iloc[0] == 0.025
 
 # r(t) is normal with mean alpha(t) = f(0,t) + sigma^2 / (2 a^2) * (1 - exp(-a t))^2 and variance
 # sigma^2 / (2 a) * (1 - exp(-2 a t)), with t measured from today, also when the grid does not start today
 @pytest.mark.parametrize("t", [np.array([0.0, 1.0, 5.0, 10.0]), np.array([1.0, 5.0, 10.0])])
 def test_mean_and_variance_of_the_short_rate(t):
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     a, sigma, n = 0.04, 0.01, 4000
     f = 0.02 + 0.002 * t
-    rates = np.array([simulate_hull_white_one_factor(a, sigma, t, f)["Interest Rate"].values for _ in range(n)])
+    rates = np.array([simulate_hull_white_one_factor(a, sigma, t, f, rng=rng)["Interest Rate"].values for _ in range(n)])
     mean = f + sigma**2 / (2 * a**2) * (1 - np.exp(-a * t))**2
     var = sigma**2 / (2 * a) * (1 - np.exp(-2 * a * t))
     assert np.allclose(rates.mean(axis=0), mean, rtol=0, atol=4 * np.sqrt(var.max() / n))
@@ -38,13 +38,13 @@ def test_mean_and_variance_of_the_short_rate(t):
 # The model reproduces today's term structure: the simulated price of a zero coupon bond, E[exp(-integral of r)],
 # equals the market price exp(-integral of f(0,s)). When the code started at r0 = f(0,0) - 1%, the 5-year price was 4.6% too high
 def test_bond_price_matches_market_curve():
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     a, sigma, n = 0.04, 0.01, 3000
     t = np.linspace(0, 5, 21)
     f = 0.02 + 0.002 * t
     def integral(y):  # trapezoidal rule on the grid t
         return np.sum((y[1:] + y[:-1]) / 2 * np.diff(t))
-    discount = [np.exp(-integral(simulate_hull_white_one_factor(a, sigma, t, f)["Interest Rate"].values)) for _ in range(n)]
+    discount = [np.exp(-integral(simulate_hull_white_one_factor(a, sigma, t, f, rng=rng)["Interest Rate"].values)) for _ in range(n)]
     assert np.mean(discount) == pytest.approx(np.exp(-integral(f)), rel=0.005)
 
 @pytest.mark.parametrize("t, f", [(np.array([0.0, 2.0, 1.0]), np.full(3, 0.03)),

@@ -3,9 +3,11 @@
 import numpy as np
 import pandas as pd
 
+from .._random import as_generator
+
 __all__ = ["simulate_black_scholes"]
 
-def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: float) -> pd.DataFrame:
+def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: float, rng=None) -> pd.DataFrame:
     """
     Simulate a single path for stock prices using the Black-Scholes model with vectorized operations.
     
@@ -15,6 +17,7 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
         sigma (float): Standard deviation of the underlying asset's return.
         T (float): Maximum modeling time.
         dt (float): Length of each subinterval. T must be a multiple of dt.
+        rng (None, int or numpy.random.Generator): None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
         
     Returns:
         pd.DataFrame: DataFrame with time as the index and a single column for the simulated stock price.
@@ -51,6 +54,7 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     Reference:
     For more information, see: https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_model 
     """
+    rng = as_generator(rng)
     if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
         raise ValueError("T and dt must be positive numbers")
 
@@ -60,7 +64,7 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     time = np.linspace(0, T, N + 1)
     
     # Generate random shocks with standard deviation adjusted by sqrt(dt)
-    random_shocks = np.random.normal(0, 1, N)
+    random_shocks = rng.normal(0, 1, N)
     
     # Calculate the increments in a vectorized manner
     increments = (mu - 0.5 * sigma ** 2) * dt + sigma* np.sqrt(dt)* random_shocks

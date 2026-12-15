@@ -3,11 +3,12 @@
 import numpy as np
 import pandas as pd
 
+from .._random import as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["simulate_dothan_one_factor"]
 
-def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: int = 52, dt = 0.1) -> pd.DataFrame:
+def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: int = 52, dt = 0.1, rng=None) -> pd.DataFrame:
     """ Simulates a temporal series of interest rates using the One Factor Dothan model
      interest_rate_simulation = simulate_dothan_one_factor(r0, a, sigma, T, dt)
 
@@ -20,6 +21,7 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
        sigma (float): instantaneous volatility measures instant by instant the amplitude of randomness entering the system
        T (integer): end modelling time. From 0 to T the time series runs.
        dt (float): increment of time that the process runs on. Ex. dt = 0.1 then the time series is 0, 0.1, 0.2,... T must be a multiple of dt.
+       rng (None, int or numpy.random.Generator): None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
 
      Returns:
        N x 1 DataFrame where index is modelling time and values are a realisation of the interest rate
@@ -56,6 +58,7 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
                9.5        0.000004
                10.0       0.000003
     """
+    rng = as_generator(rng)
     steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
     if steps < 1 or not np.isclose(steps * dt, T):
         raise ValueError("T must be a positive multiple of dt")
@@ -68,7 +71,7 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     for t in range(1,N):
         # Exact step of the geometric Brownian motion: lognormal with mean r[t-1] * exp(-a*delta_t) and
         # variance mean^2 * (exp(sigma^2*delta_t) - 1), the same moments as before but never negative
-        r[t] = r[t-1] * np.exp((-a - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*np.random.normal(loc = 0,scale = 1))
+        r[t] = r[t-1] * np.exp((-a - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*rng.normal(loc = 0,scale = 1))
 
     data = {'Time' : time, 'Interest Rate' : r}
 

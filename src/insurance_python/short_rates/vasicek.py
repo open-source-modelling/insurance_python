@@ -5,12 +5,13 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
+from .._random import as_generator
 from .._deprecation import deprecated_alias
 from ..simulation.brownian import BrownianMotion
 
 __all__ = ["simulate_vasicek_one_factor", "simulate_vasicek_two_factor"]
 
-def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.1, sigma: float = 0.2, T: float = 52, dt: float = 0.1) -> pd.DataFrame:
+def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.1, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
     """ Simulates a temporal series of interest rates using the One Factor Vasicek model
      interest_rate_simulation = simulate_vasicek_one_factor(r0, a, lam, sigma, T, dt)
     
@@ -21,6 +22,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
        sigma = float, instantaneous volatility of the rate. It is an absolute volatility in units of the rate: sigma = 0.01 means changes of about 1 percentage point per year. Must be non-negative; sigma = 0 gives the deterministic path.
        T     = float, end modelling time. From 0 to T the time series runs. Must be positive.
        dt    = float, increment of time that the process runs on. Ex. dt = 0.1 then the time series is 0, 0.1, 0.2,... Must be positive, and T must be a multiple of dt.
+       rng   = None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
 
      Returns:
        interest_rate_simulation = N x 1 Pandas DataFrame where index is modelling time and values are a realisation of the interest rate
@@ -62,6 +64,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
      For more information see https://en.wikipedia.org/wiki/Vasicek_model
     """
     
+    rng = as_generator(rng)
     if not (np.isfinite(r0) and np.isfinite(lam)):
         raise ValueError("r0 and lam must be finite numbers")
     if not 0 < a < np.inf: # also rejects NaN
@@ -80,7 +83,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     r = np.ones(N) * r0
 
     for t in range(1,N):
-        r[t] = r[t-1] * np.exp(-a*delta_t)+lam*(1-np.exp(-a*delta_t))+sigma*np.sqrt((1-np.exp(-2*a*delta_t))/(2*a))* np.random.normal(loc = 0,scale = 1)
+        r[t] = r[t-1] * np.exp(-a*delta_t)+lam*(1-np.exp(-a*delta_t))+sigma*np.sqrt((1-np.exp(-2*a*delta_t))/(2*a))* rng.normal(loc = 0,scale = 1)
 
     data = {'Time' : time, 'Interest Rate' : r}
 
@@ -89,7 +92,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     return interest_rate_simulation
 
 
-def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[float] = (1.0, 1.0), b: Sequence[float] = (0.1, 0.1), sigma: Sequence[float] = (0.2, 0.2), rho: float = 0.5, T: float = 52, dt: float = 0.1) -> pd.DataFrame:
+def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[float] = (1.0, 1.0), b: Sequence[float] = (0.1, 0.1), sigma: Sequence[float] = (0.2, 0.2), rho: float = 0.5, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
     # SIMULATE_VASICEK_TWO_FACTOR calculates a posible sample path of the nominal interest rate by simulating the real rate and inflation. Both are assumed to follow a mean-reverting vasicek process,
     # simulated with its exact transition distribution
     # interest_rate_simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt)
@@ -103,6 +106,7 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     #             Brownian procesess on the same modeling time interval have a correlation coefficient of 0.4.
     #   T    = float specifying the maximum modeling time. ex. if T = 2 then modelling time will run from 0 to 2
     #   dt   = float specifying the length of each subinterval. ex. dt=0.1, then the time grid is 0, 0.1, 0.2, ..., T. T must be a multiple of dt 
+    #   rng  = None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
     #
     # Returns:
     #   interest_rate_simulation = pandas dataframe indexed by modelling time with 2 columns: the real interest rate and the nominal interest rate (real rate + inflation)
@@ -115,6 +119,7 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     #   [out]  pandas dataframe indexed by time with 2 columns and 521 rows (times 0, 0.1, ..., 52)
     #
 
+    rng = as_generator(rng)
     for name, value in [("r0", r0), ("a", a), ("b", b), ("sigma", sigma)]: # a third element would be ignored without an error
         if np.size(value) != 2:
             raise ValueError(f"{name} must have 2 elements, one for the real rate and one for inflation")
@@ -145,7 +150,7 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     var_e, var_s = integral_of_exp(2 * a_e), integral_of_exp(2 * a_s) # variance of the noise of each process divided by sigma^2
     rho_noise = rho * integral_of_exp(a_e + a_s) / np.sqrt(var_e * var_s) # correlation of the noise of the two processes, equal to rho if a_e = a_s
 
-    wiener_process = BrownianMotion().generate_wiener_process(T, dt, rho_noise) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
+    wiener_process = BrownianMotion().generate_wiener_process(T, dt, rho_noise, rng=rng) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
 
     # The increments of the Brownian motions have variance delta_t; rescaling them gives the exact noise of each process
     noise_e = sigma_e * np.sqrt(var_e / delta_t) * np.diff(wiener_process[0])

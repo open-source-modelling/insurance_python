@@ -61,8 +61,8 @@ def test_negative_rates_and_zero_volatility_are_accepted(r0, lam, sigma):
 # standard deviation of about 1.6 and a lag-1 autocorrelation of about -0.3, so the test also checks that the step is exact
 def test_each_step_has_the_exact_transition_distribution():
     r0, a, lam, sigma, dt, n = 0.05, 2.0, 0.03, 0.01, 0.5, 20000
-    np.random.seed(0)
-    r = simulate_vasicek_one_factor(r0, a, lam, sigma, n * dt, dt)["Interest Rate"].values
+    rng = np.random.default_rng(0)
+    r = simulate_vasicek_one_factor(r0, a, lam, sigma, n * dt, dt, rng=rng)["Interest Rate"].values
     decay = np.exp(-a * dt)
     z = (r[1:] - r[:-1] * decay - lam * (1 - decay)) / (sigma * np.sqrt((1 - decay**2) / (2 * a)))
     # The tolerances are 4 standard errors, so the test does not depend on the seed: 1 / sqrt(n) for the mean and
@@ -79,8 +79,8 @@ def test_each_step_has_the_exact_transition_distribution():
 # whose stationary variance is sigma^2 / (2 a) exactly for any dt (an Euler step would give sigma^2 / (a (2 - a dt)))
 def test_path_settles_into_the_stationary_distribution():
     r0, a, lam, sigma, dt, T = 0.08, 2.0, 0.03, 0.02, 0.25, 10000
-    np.random.seed(0)
-    r = simulate_vasicek_one_factor(r0, a, lam, sigma, T, dt)["Interest Rate"].values
+    rng = np.random.default_rng(0)
+    r = simulate_vasicek_one_factor(r0, a, lam, sigma, T, dt, rng=rng)["Interest Rate"].values
     x = r[int(round(10 / a / dt)):] # drop the first 10 / a years: only e^(-10) of the starting gap r0 - lam is left after them
     n, rho, v = x.size, np.exp(-a * dt), sigma**2 / (2 * a)
     # Tolerances are 4 standard errors. Consecutive values are correlated, which widens the standard errors of the mean
@@ -96,8 +96,8 @@ def test_path_settles_into_the_stationary_distribution():
 # has not settled yet. Each call must also give a new path, independent of the previous one
 def test_many_paths_have_the_exact_mean_and_variance_at_every_time():
     r0, a, lam, sigma, T, dt, n_paths = 0.08, 0.5, 0.03, 0.02, 2, 0.5, 2000
-    np.random.seed(0)
-    paths = np.array([simulate_vasicek_one_factor(r0, a, lam, sigma, T, dt)["Interest Rate"].values for _ in range(n_paths)])
+    rng = np.random.default_rng(0)
+    paths = np.array([simulate_vasicek_one_factor(r0, a, lam, sigma, T, dt, rng=rng)["Interest Rate"].values for _ in range(n_paths)])
     t = np.arange(0, T + dt / 2, dt)
     m = lam + (r0 - lam) * np.exp(-a * t)
     v = sigma**2 * (1 - np.exp(-2 * a * t)) / (2 * a)

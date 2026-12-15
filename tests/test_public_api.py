@@ -62,11 +62,11 @@ def test_old_ssa_class_name_warns():
 
 
 def test_old_vasicek_two_factor_method_warns_and_gives_the_same_result():
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     with pytest.warns(DeprecationWarning, match="simulate_vasicek_two_factor"):
-        old = insurance_python.BrownianMotion().simulate_Vasicek_Two_Factor(T=1, dt=0.1)
-    np.random.seed(0)
-    new = insurance_python.simulate_vasicek_two_factor(T=1, dt=0.1)
+        old = insurance_python.BrownianMotion().simulate_Vasicek_Two_Factor(T=1, dt=0.1, rng=rng)
+    rng = np.random.default_rng(0)
+    new = insurance_python.simulate_vasicek_two_factor(T=1, dt=0.1, rng=rng)
     assert old.equals(new)
 
 

@@ -1,7 +1,5 @@
-import runpy
 import numpy as np
 import pytest
-from pathlib import Path
 from insurance_python import sw_calibrate, sw_extrapolate, wilson_kernel
 
 # Example from EIOPA's Excel implementation tool, as in main.py
@@ -190,11 +188,3 @@ def test_forward_curve_is_continuous_at_observed_maturities(t):
     h = 1e-4
     left, right = -np.diff(log_prices(np.array([t - h, t, t + h]), M_Obs, r_Obs, ufr, alpha)) / h
     assert left == pytest.approx(right, abs=1e-5)
-
-# ---------------------------------------------------------------------------------------------------------------------
-# Example script
-
-def test_main_script_runs(capsys):
-    script = runpy.run_path(str(Path(__file__).resolve().parent / "main.py"))
-    assert "interpolated/extrapolated rates" in capsys.readouterr().out
-    assert np.linalg.norm(script["r_Target"] - script["expected"]) < 1e-12

@@ -2,11 +2,12 @@
 
 import numpy as np
 
+from .._random import as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["stationary_bootstrap", "optimal_block_length"]
 
-def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int)-> np.ndarray:
+def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng=None)-> np.ndarray:
     """
     Generate a bootstrapped sample of a time series using the stationary bootstrap method
     (Politis & Romano, 1994). This method resamples data with random-length blocks to 
@@ -16,6 +17,7 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int)-> np.nd
         data (numpy.ndarray): A 1-dimensional array containing the time-series data..
         m (float): The average block length for resampling. Must be positive.
         sample_length (int): The desired length of the bootstrapped sample. Must be a positive integer (a NumPy integer is fine).
+        rng (None, int or numpy.random.Generator): None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
      
     Returns:     
         np.ndarray: An array of length `sample_length` containing the bootstrapped sample.
@@ -32,8 +34,8 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int)-> np.nd
     >>> data = np.array([1,2,3,4,5,6,7,8,9,10])
     >>> m = 4
     >>> sample_length = 12
-    >>> stationary_bootstrap(data, m, sample_length)
-    Out[0]:  array([9.,3.,4.,5.,6.,7.,8.,7.,2.,3.,4.,2.])
+    >>> stationary_bootstrap(data, m, sample_length, rng=0)
+    array([10.,  7.,  2.,  3.,  4.,  5.,  6.,  7.,  8.,  9., 10.,  8.])
 
     Reference:
     Dimitris N. Politis & Joseph P. Romano (1994) The Stationary Bootstrap, Journal of the American Statistical 
@@ -43,6 +45,7 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int)-> np.nd
     """
 
     # Input validation
+    rng = as_generator(rng)
     if not m > 0: # also rejects NaN, which would start a new block at every step
         raise ValueError("Block length 'm' must be positive")
     if isinstance(sample_length, bool) or not isinstance(sample_length, (int, np.integer)): # it sizes the output array
@@ -60,15 +63,15 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int)-> np.nd
     accept = 1/m 
     data_length = data.shape[0]
 
-    sample_index = np.random.randint(0,high =data_length,size=1)[0]
+    sample_index = rng.integers(0, high=data_length, size=1)[0]
     sample = np.zeros((sample_length,))
     for i_sample in range(sample_length):
-        if np.random.uniform(0,1,1)>=accept:
+        if rng.uniform(0,1,1)>=accept:
             sample_index += 1
             if sample_index >= data_length:
                 sample_index=0
         else:
-            sample_index = np.random.randint(0,high = data_length, size=1)[0]
+            sample_index = rng.integers(0, high=data_length, size=1)[0]
 
         sample[i_sample] = data[sample_index]
     return sample
@@ -102,8 +105,8 @@ def optimal_block_length(data: np.ndarray) ->float:
     Example of use:
     >>> import numpy as np
     >>> data = np.array([0.4,0.2,0.1,0.4,0.3,0.1,0.3,0.4,0.2,0.5,0.1,0.2])
-    >>> optimal_block_length(data)
-      Out[0]:  4.0
+    >>> float(optimal_block_length(data))
+    4.0
 
     Original Matlab version written by:
     James P. LeSage, Dept of Economics
@@ -230,15 +233,16 @@ def mlag(x: np.ndarray,n)-> np.ndarray:
         xlag... ndarray contining the k-th lagged values in the k-th column of the matrix
 
     Example of use
-     >>> import numpy as np
-     >>> x = np.array([1,2,3,4])
-     >>> n = 2
-     >>> mlag(x,n)
-      Out[0]:  array([[0, 0],
-                      [1, 0],
-                      [2, 1],
-                      [3, 2]])   
-   The function was tested passing a numpy array (ndarray) as input and requires numpy to run.
+    >>> import numpy as np
+    >>> x = np.array([1,2,3,4])
+    >>> n = 2
+    >>> mlag(x,n)
+    array([[0., 0.],
+           [1., 0.],
+           [2., 1.],
+           [3., 2.]])
+
+    The function was tested passing a numpy array (ndarray) as input and requires numpy to run.
 
     Original Matlab version written by:
     James P. LeSage, Dept of Economics
@@ -278,7 +282,7 @@ def lam(x: np.ndarray)-> np.ndarray:
     >>> import numpy as np
     >>> x = np.array([0.55])
     >>> lam(x)
-      Out[0]:  array([0.9])
+    array([0.9])
 
     Original Matlab version written by:
     James P. LeSage, Dept of Economics
