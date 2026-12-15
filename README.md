@@ -68,7 +68,7 @@
 
 Each algorithm is in its own folder, with a README that explains the method and shows an example. The examples import the code from the same folder, so run them from inside that folder, for example `cd smith_wilson` followed by `python main.py`.
 
-The required packages are listed in [requirements.txt](requirements.txt) and can be installed with `pip install -r requirements.txt`. The tests are run with `pytest` from the root of the repository.
+The required packages are listed in [requirements.txt](requirements.txt) and can be installed with `pip install -r requirements.txt`. To run the tests, install the development requirements with `pip install -r requirements-dev.txt` (this includes `pytest`) and run `pytest` from the root of the repository.
 
 <b> New suggestions for algorithms are welcome. </b>
 

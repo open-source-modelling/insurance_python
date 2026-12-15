@@ -3,4 +3,3 @@ pandas
 scipy>=1.7
 matplotlib
 seaborn
-pytest
