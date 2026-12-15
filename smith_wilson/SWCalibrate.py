@@ -32,6 +32,9 @@ def SWCalibrate(r: np.ndarray, M: np.ndarray, ufr: float, alpha: float) -> np.nd
     # system below is singular, which used to give a meaningless b of the order of 1e14 instead of an error
     if not np.all(M > 0): # also rejects NaN
         raise ValueError("The observed maturities must be positive")
+    # alpha = 0 makes H zero and the system singular; a negative alpha gives a curve that moves away from the ufr
+    if not 0 < alpha < np.inf: # also rejects NaN
+        raise ValueError("alpha must be a positive number")
     C = np.identity(M.size)
     p = (1+r) **(-M)                  # Transform rates to implied market prices of a ZCB bond
     d = np.exp(-np.log(1+ufr) * M)    # Calculate vector d described in paragraph 140

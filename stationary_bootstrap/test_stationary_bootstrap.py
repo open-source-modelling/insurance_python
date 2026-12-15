@@ -130,3 +130,15 @@ def test_calibration_copies_are_identical():
     this_copy = (here / "stationary_bootstrap_calibrate.py").read_bytes()
     other_copy = (here.parent / "stationary_bootstrap_calibration" / "stationary_bootstrap_calibrate.py").read_bytes()
     assert this_copy == other_copy, "stationary_bootstrap_calibrate.py differs between stationary_bootstrap/ and stationary_bootstrap_calibration/"
+
+# A float sample length used to fail with an unrelated NumPy TypeError
+@pytest.mark.parametrize("sample_length", [5.0, 2.5, True, "5", None])
+def test_sample_length_must_be_an_integer(sample_length):
+    with pytest.raises(ValueError, match="Sample length must be positive and an integer"):
+        stationary_bootstrap(np.array([1., 2., 3.]), 2.0, sample_length)
+
+# NumPy integers, such as the length of another array, are valid sample lengths
+def test_numpy_integer_sample_length():
+    np.random.seed(0)
+    sample = stationary_bootstrap(np.array([1., 2., 3.]), 2.0, np.int64(5))
+    assert sample.shape == (5,)

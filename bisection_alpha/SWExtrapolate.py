@@ -36,6 +36,9 @@ def SWExtrapolate(M_Target: np.ndarray, M_Obs: np.ndarray, b: np.ndarray, ufr: f
     b = np.ravel(b)
     if not np.all(M_Target >= 0): # also rejects NaN
         raise ValueError("The targeted maturities must be non-negative")
+    # alpha = 0 makes H zero and the system singular; a negative alpha gives a curve that moves away from the ufr
+    if not 0 < alpha < np.inf: # also rejects NaN
+        raise ValueError("alpha must be a positive number")
     C = np.identity(M_Obs.size)
     d = np.exp(-np.log(1+ufr) * M_Obs)   # Calculate vector d described in paragraph 140
     Q = np.diag(d) @ C                   # Matrix Q described in paragraph 141

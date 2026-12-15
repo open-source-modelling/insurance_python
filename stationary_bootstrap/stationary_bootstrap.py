@@ -9,14 +9,14 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int)-> np.nd
     Args:     
         data (numpy.ndarray): A 1-dimensional array containing the time-series data..
         m (float): The average block length for resampling. Must be positive.
-        sample_length (int): The desired length of the bootstrapped sample. Must be positive.
+        sample_length (int): The desired length of the bootstrapped sample. Must be a positive integer (a NumPy integer is fine).
      
     Returns:     
         np.ndarray: An array of length `sample_length` containing the bootstrapped sample.
 
     Raises:
         ValueError: If m is not positive (or is NaN).
-        ValueError: If sample_length is not positive.
+        ValueError: If sample_length is not a positive integer.
         ValueError: If data is not an numpy array.
         ValueError: If data array is empty.
         ValueError: If `data` is not a 1-dimensional numpy array.
@@ -39,6 +39,8 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int)-> np.nd
     # Input validation
     if not m > 0: # also rejects NaN, which would start a new block at every step
         raise ValueError("Block length 'm' must be positive")
+    if isinstance(sample_length, bool) or not isinstance(sample_length, (int, np.integer)): # it sizes the output array
+        raise ValueError(f"Sample length must be positive and an integer. Got {sample_length!r}")
     if sample_length <= 0:
         raise ValueError("Sample length must be positive")
     if not isinstance(data, np.ndarray):

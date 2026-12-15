@@ -555,10 +555,7 @@ class ssaBasic:
         [best_r0, best_rmse] = crossval_r0(self, qInSample, numTest, display) provides also the root mean square error of best_r0.
         """
 
-        if not isinstance(qInSample, (int, float)) or not (0 <= qInSample <= 1):
-            raise ValueError('qInSample must be a number between 0 and 1.')
-
-        numInSamp = int(np.floor(np.max(self.x.shape) * qInSample))
+        numInSamp = self.validateQInSample(qInSample)
         X0 = self.x + self.mX
 
         inX = X0[0, :numInSamp][np.newaxis, :]
@@ -615,10 +612,7 @@ class ssaBasic:
         """
 
         r0 = self.validateR0(r0)
-        if not isinstance(qInSample, (int, float)) or not (0 <= qInSample <= 1):
-            raise ValueError('qInSample must be a number between 0 and 1.')
-
-        numInSamp = int(np.max(self.x.shape) * qInSample)
+        numInSamp = self.validateQInSample(qInSample)
         X0 = self.x + self.mX
 
         inX = X0[0, :numInSamp][np.newaxis, :]
@@ -690,8 +684,8 @@ class ssaBasic:
         # Validate inputs
         r0 = self.validateR0(r0)
         qInSample = np.atleast_1d(np.asarray(qInSample, dtype=float))
-        if np.any((qInSample < 0) | (qInSample > 1)):
-            raise ValueError("qInSample must be numbers between 0 and 1.")
+        for q in qInSample:
+            self.validateQInSample(float(q))
 
         lenqInSample = np.max(qInSample.shape)
         testRMSE = np.zeros((lenqInSample, 2))
@@ -716,6 +710,20 @@ class ssaBasic:
                 xF[:,0] = xF_SSA.flatten()
 
         return testRMSE, xF
+
+    def validateQInSample(self, qInSample):
+        """
+        Ensures qInSample is a number strictly between 0 and 1 that leaves at least 2 in-sample observations (the least
+        an SSA model needs) and at least 1 out-of-sample observation. Returns the number of in-sample observations.
+        With qInSample = 1 there used to be no out-of-sample data (a NaN error), and with qInSample = 0 no in-sample data (an IndexError).
+        """
+        if isinstance(qInSample, bool) or not isinstance(qInSample, (int, float, np.integer, np.floating)) or not 0 < qInSample < 1:
+            raise ValueError(f"qInSample must be a number strictly between 0 and 1. Got {qInSample!r}")
+        numInSamp = int(np.floor(self.N * qInSample))
+        if numInSamp < 2 or numInSamp >= self.N:
+            raise ValueError(f"qInSample = {qInSample} leaves {numInSamp} of {self.N} observations in-sample; "
+                             f"at least 2 must be in-sample and at least 1 out-of-sample")
+        return numInSamp
 
     def validateNumVal(self, numVal):
 

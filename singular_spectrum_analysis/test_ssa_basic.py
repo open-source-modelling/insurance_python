@@ -221,3 +221,32 @@ def test_L0_above_half_warning_message(series):
 # L0 = None sets L to N/2
 def test_L0_none_is_half_the_observations(series):
     assert ssaBasic(series, None).L == 60
+
+# qInSample = 1 used to give a NaN error (no out-of-sample data) and qInSample = 0 an IndexError (no in-sample data)
+@pytest.mark.parametrize("q", [0, 1, 0.0, 1.0, -0.1, 1.5, np.nan, True, "0.5", None])
+def test_invalid_qInSample_raises(series, q):
+    s = ssaBasic(series, 24)
+    with pytest.raises(ValueError, match="strictly between 0 and 1"):
+        s.crossval_r0(q, 5, "off")
+    with pytest.raises(ValueError, match="strictly between 0 and 1"):
+        s.crossval_L0(3, q, 5, "off")
+    if q is not None and not isinstance(q, str):
+        with pytest.raises(ValueError, match="strictly between 0 and 1"):
+            s.backtest(3, [0.8, q])
+
+# A proportion strictly between 0 and 1 can still leave too few observations on one side
+def test_qInSample_leaving_too_few_observations_raises(series):
+    s = ssaBasic(series, 24)
+    with pytest.raises(ValueError, match="leaves 1 of 120 observations in-sample"):
+        s.crossval_r0(0.01, 5, "off")
+    with pytest.raises(ValueError, match="leaves 1 of 120 observations in-sample"):
+        s.backtest(3, [0.01])
+
+# Valid proportions, also as NumPy numbers, give finite errors
+@pytest.mark.parametrize("q", [0.5, np.float64(0.9), 0.99])
+def test_valid_qInSample(series, q):
+    s = ssaBasic(series, 24)
+    _, rmse_r = s.crossval_r0(q, 5, "off")
+    _, rmse_L = s.crossval_L0(3, q, 5, "off")
+    testRMSE, _ = s.backtest(3, [q])
+    assert np.isfinite(rmse_r).all() and np.isfinite(rmse_L).all() and np.isfinite(testRMSE).all()
