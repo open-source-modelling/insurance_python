@@ -82,5 +82,5 @@ Optimal alpha: 0.11549789285636511
 | 0.1155 | 1.0 bp | 0 | Yes: the optimal α |
 | 0.15 | 0.15 bp | -0.0000854 | Yes |
 
-Note that this implementation uses functions `SWCalibrate` and `SWExtrapolate` from the [Smith & Wilson implementation](https://github.com/open-source-modelling/insurance_python/tree/main/smith_wilson). They are duplicated to this repository for completeness. If there are any inconsistencies or suggestions, raise an issue or contact us directly.
+Note that this implementation uses functions `SWCalibrate` and `SWExtrapolate` from the [Smith & Wilson implementation](https://github.com/open-source-modelling/insurance_python/tree/main/examples/smith_wilson). They are duplicated to this repository for completeness. If there are any inconsistencies or suggestions, raise an issue or contact us directly.
 

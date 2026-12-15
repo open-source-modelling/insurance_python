@@ -37,7 +37,7 @@ dependencies = [
 
 [project.optional-dependencies]
 plot = ["matplotlib", "seaborn"]
-dev = ["pytest", "pytest-cov", "ruff", "mypy", "build", "twine"]
+dev = ["pytest", "pytest-cov", "ruff", "mypy", "build", "twine", "nbclient", "ipykernel"]
 docs = ["mkdocs-material", "mkdocstrings[python]"]
 
 [project.urls]

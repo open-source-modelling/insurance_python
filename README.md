@@ -41,28 +41,28 @@
 | [Singular Spectrum analysis]      | [Paper SSA]                | Non-parametric technique used for time series analysis and forecasting.       |
 
 
-[Singular Spectrum analysis]:https://github.com/open-source-modelling/insurance_python/tree/main/singular_spectrum_analysis
+[Singular Spectrum analysis]:https://github.com/open-source-modelling/insurance_python/tree/main/examples/singular_spectrum_analysis
 [Paper SSA]:https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5136637
 [Quant Exchange]:https://quant.stackexchange.com/questions/16017/for-the-dothan-model-eqbt-infty
-[Dothan one factor]:https://github.com/open-source-modelling/insurance_python/tree/main/dothan_one_factor
+[Dothan one factor]:https://github.com/open-source-modelling/insurance_python/tree/main/examples/dothan_one_factor
 [Wiki Hull White]:https://en.wikipedia.org/wiki/Hull%E2%80%93White_model
-[1F Hull White]:https://github.com/open-source-modelling/insurance_python/tree/main/hull_white_one_factor
-[Smith_Wilson]: https://github.com/open-source-modelling/insurance_python/tree/main/smith_wilson
+[1F Hull White]:https://github.com/open-source-modelling/insurance_python/tree/main/examples/hull_white_one_factor
+[Smith_Wilson]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/smith_wilson
 [Technical-documentation]: https://www.eiopa.europa.eu/document/download/df541a50-a9e7-458b-86ae-6ad16c2d6a29_en?filename=16-09-2022%20Technical%20documentation
-[Stationary_boot_calib]: https://github.com/open-source-modelling/insurance_python/tree/main/stationary_bootstrap_calibration
+[Stationary_boot_calib]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/stationary_bootstrap_calibration
 [Whitepaper-2004]: http://public.econ.duke.edu/~ap172/Politis_White_2004.pdf
-[Stationary_bootstrap]: https://github.com/open-source-modelling/insurance_python/tree/main/stationary_bootstrap
+[Stationary_bootstrap]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/stationary_bootstrap
 [Politis-Romano-1994]: https://www.jstor.org/stable/2290993
-[Calibration_of_alpha]: https://github.com/open-source-modelling/insurance_python/tree/main/bisection_alpha
-[Correlated Brownian]: https://github.com/open-source-modelling/insurance_python/tree/main/correlated_brownian_motion
+[Calibration_of_alpha]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/bisection_alpha
+[Correlated Brownian]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/correlated_brownian_motion
 [Wiki Brownian motion]: https://en.wikipedia.org/wiki/Brownian_motion
-[Nel_Si_Svensson]: https://github.com/open-source-modelling/insurance_python/tree/main/nelson_siegel_svensson
+[Nel_Si_Svensson]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/nelson_siegel_svensson
 [BIS whitepaper]: https://www.bis.org/publ/bppdf/bispap25l.pdf
-[Black_Scholes]: https://github.com/open-source-modelling/insurance_python/tree/main/black_scholes
+[Black_Scholes]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/black_scholes
 [Wiki Black&Scholes]: https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_model
-[Vasicek one factor]: https://github.com/open-source-modelling/insurance_python/tree/main/vasicek_one_factor
+[Vasicek one factor]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/vasicek_one_factor
 [Wiki Vasicek]: https://en.wikipedia.org/wiki/Vasicek_model
-[Vasicek two factor]: https://github.com/open-source-modelling/insurance_python/tree/main/vasicek_two_factor
+[Vasicek two factor]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/vasicek_two_factor
 
 ## Getting started
 
@@ -78,7 +78,7 @@ b = sw_calibrate(rates, maturities, ufr=0.036, alpha=0.15)
 curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
 ```
 
-Each algorithm still has its own folder, with a README that explains the method and an example script, for example `python smith_wilson/main.py`. The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`); the old names still work but give a `DeprecationWarning`.
+Each algorithm has its own folder in [examples](examples), with a README that explains the method and, for most of them, an example script or notebook. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`. The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`); the old names still work but give a `DeprecationWarning`.
 
 To run the tests, install the development requirements with `pip install -r requirements-dev.txt` (this installs the package in editable mode with `pytest`) and run `pytest` from the root of the repository.
 
