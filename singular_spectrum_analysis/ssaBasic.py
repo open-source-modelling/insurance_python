@@ -41,17 +41,11 @@ class ssaBasic:
         elif x.shape[0] > x.shape[1]:
             x = x.T  # transpose to row vector
 
-        [n,m] = x.shape
-        
         self.N = x.size
 
         self.mX = np.mean(x)
         
         x = x - np.mean(x) 
-        
-        # Make sure x is a row vector
-        if n>m:
-            x = x.transpose()
         
         # L0 has no default value, but L0 = None sets it to N/2, the largest allowed value
         if L0 is None:

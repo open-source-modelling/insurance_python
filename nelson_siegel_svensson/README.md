@@ -28,7 +28,7 @@ $$
 r(t) = \beta_0 + \beta_1 \frac{1-e^{-t/\lambda_0}}{t/\lambda_0} + \beta_2 \left(\frac{1-e^{-t/\lambda_0}}{t/\lambda_0} - e^{-t/\lambda_0}\right) + \beta_3 \left(\frac{1-e^{-t/\lambda_1}}{t/\lambda_1} - e^{-t/\lambda_1}\right)
 $$
 
-The parameters are named as in the code: `beta0` to `beta3` and the shape parameters `lambda0` and `lambda1`, which must be positive. At $t = 0$ the formula is taken as its limit, $r(0) = eta_0 + eta_1$.
+The parameters are named as in the code: `beta0` to `beta3` and the shape parameters `lambda0` and `lambda1`, which must be positive. At $t = 0$ the formula is taken as its limit, $r(0) = \beta_0 + \beta_1$.
 
 ### Parameters
 

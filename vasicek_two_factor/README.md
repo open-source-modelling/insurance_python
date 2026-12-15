@@ -39,7 +39,6 @@ import numpy as np
 from Vasicek import BrownianMotion
 from Pricing import ZeroCouponBond
 
-from IPython.display import display
 import matplotlib.pyplot as plt
 
 # Vasicek model simulator
@@ -54,7 +53,7 @@ dt = 0.5             # time increment
 brownian = BrownianMotion()
 interest_rate_simulation = brownian.simulate_Vasicek_Two_Factor(r0, a, b, sigma, rho, T, dt)
 
-display(interest_rate_simulation)
+print(interest_rate_simulation)
 
 interest_rate_simulation.plot(figsize = (15,9), grid = True)
 plt.legend()
