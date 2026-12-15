@@ -28,7 +28,7 @@ def test_one_dimensional_input(series):
 # Invalid inputs raise a ValueError with a readable message
 def test_invalid_r0_raises_value_error(series):
     s = ssaBasic(series, 24)
-    with pytest.raises(ValueError, match="r0 must be less than L"):
+    with pytest.raises(ValueError, match="r0 must be at most L = 24"):
         s.reconstruction(99)
     with pytest.raises(ValueError, match="must be less than or equal to the embedding dimension"):
         s.validateNumVal(99)
@@ -138,3 +138,86 @@ def test_numpy_integer_L0(series):
     assert s.L == 24
     best_L0, _ = s.crossval_L0(2, 0.9, 5, "off")
     assert ssaBasic(series, best_L0).L == best_L0
+
+# The recurrent forecast divides by 1 - nu2, where nu2 is the sum of the squared last components of the selected
+# eigenvectors. With all L + 1 eigen-triples nu2 = 1 (up to rounding), and the forecast used to be made of rounding errors
+# without any warning. Like a scalar r0 and the MATLAB original, an array r0 may only use indices 0 to L - 1
+def test_forecast_with_all_eigen_triples_raises(series):
+    s = ssaBasic(series, 24)
+    assert s.U.shape[1] == 25 # L < N / 2, so there are L + 1 eigen-triples
+    with pytest.raises(ValueError, match="numbered 0 to 23"):
+        s.forecast(np.arange(25), 5, num_samp=None)
+    with pytest.raises(ValueError, match="numbered 0 to 23"):
+        s.reconstruction(np.arange(25))
+
+# The last eigen-triple (index L) is not allowed on its own either, also when bootstrap intervals are requested
+def test_eigen_triple_index_L_raises(series):
+    s = ssaBasic(series, 24)
+    with pytest.raises(ValueError, match="numbered 0 to 23"):
+        s.reconstruction(np.array([24]))
+    with pytest.raises(ValueError, match="numbered 0 to 23"):
+        s.forecast(np.array([0, 24]), 5, num_samp=10)
+
+# Indices up to L - 1, and a scalar r0 up to L, are still accepted and give a finite forecast
+def test_eigen_triple_index_L_minus_1_is_accepted(series):
+    s = ssaBasic(series, 24)
+    for r0 in [np.array([0, 1, 23]), np.arange(24), 24]:
+        xM, _, _ = s.forecast(r0, 5, num_samp=None)
+        assert np.all(np.isfinite(xM))
+    assert np.allclose(s.reconstruction(np.arange(24)), s.reconstruction(24))
+
+# forecastRecursive refuses a basis that (almost) contains the last unit vector e_(L+1): nu2 is then (almost) 1 and the
+# forecast coefficients R = sum(pi_i * P_i) / (1 - nu2) are meaningless
+@pytest.mark.parametrize("one_minus_nu2", [0.0, 1e-10])
+def test_forecast_recursive_rejects_vertical_basis(series, one_minus_nu2):
+    s = ssaBasic(series, 24)
+    P = np.zeros((s.L + 1, 2))
+    P[0, 0] = 1.0
+    P[1, 1], P[-1, 1] = np.sqrt(one_minus_nu2), np.sqrt(1 - one_minus_nu2) # orthonormal columns, nu2 = 1 - one_minus_nu2
+    with pytest.raises(ValueError, match="unstable"):
+        s.forecastRecursive(s.x, P, 3)
+
+# The error message for a scalar r0 above L names the limit, the left singular vectors and the vector e_(L+1)
+def test_scalar_r0_above_L_message(series):
+    s = ssaBasic(series, 24)
+    with pytest.raises(ValueError) as error:
+        s.forecast(25, 5, num_samp=None)
+    message = str(error.value)
+    assert "r0 must be at most L = 24" in message
+    assert "e_25" in message
+    assert "left singular vectors" in message and "right singular vectors" not in message
+    assert message.endswith("Got 25")
+
+# With M = 0 the bootstrap output used to keep every column (xSamp[:, -0:] is the whole array), so the "forecast intervals"
+# covered the history. Now there is no forecast: xM is the reconstruction and xCi and xSamp have no columns
+def test_forecast_with_zero_steps(series):
+    s = ssaBasic(series, 24)
+    np.random.seed(0)
+    xM, xCi, xSamp = s.forecast(3, 0, num_samp=5)
+    assert np.allclose(xM, s.reconstruction(3))
+    assert xCi.shape == (2, 0) and xSamp.shape == (5, 0)
+    xM, xCi, xSamp = s.forecast(3, 0, num_samp=None)
+    assert np.allclose(xM, s.reconstruction(3)) and xCi is None and xSamp is None
+
+# The bootstrap output has M columns, also for M = 1
+@pytest.mark.parametrize("M", [1, 7])
+def test_forecast_bootstrap_has_M_columns(series, M):
+    s = ssaBasic(series, 24)
+    np.random.seed(0)
+    xM, xCi, xSamp = s.forecast(3, M, num_samp=5)
+    assert xM.shape == (1, series.size + M) and xCi.shape == (2, M) and xSamp.shape == (5, M)
+
+# A negative or non-integer M used to fail with unrelated NumPy errors
+@pytest.mark.parametrize("M", [-1, 2.5, 3.0, None, True])
+def test_forecast_invalid_M_raises(series, M):
+    with pytest.raises(ValueError, match="M must be a non-negative integer"):
+        ssaBasic(series, 24).forecast(3, M, num_samp=None)
+
+# The warning names N/2 (it used to say L/2) and the values involved
+def test_L0_above_half_warning_message(series):
+    with pytest.warns(UserWarning, match=r"L0 = 70 is larger than half the number of observations, N/2 = 60. Reducing it to 60"):
+        assert ssaBasic(series, 70).L == 60
+
+# L0 = None sets L to N/2
+def test_L0_none_is_half_the_observations(series):
+    assert ssaBasic(series, None).L == 60
