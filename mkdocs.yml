@@ -1,0 +1,91 @@
+site_name: insurance_python
+site_description: Actuarial models in Python
+site_url: https://open-source-modelling.github.io/insurance_python/
+repo_url: https://github.com/open-source-modelling/insurance_python
+repo_name: open-source-modelling/insurance_python
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; Open-Source Modelling. Released under the MIT licence.
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Models:
+      - Smith-Wilson: models/smith_wilson.md
+      - Calibrating alpha: models/calibrate_alpha.md
+      - Nelson-Siegel-Svensson: models/nelson_siegel_svensson.md
+      - Vasicek one-factor: models/vasicek_one_factor.md
+      - Vasicek two-factor: models/vasicek_two_factor.md
+      - Hull-White one-factor: models/hull_white.md
+      - Dothan one-factor: models/dothan.md
+      - Black-Scholes: models/black_scholes.md
+      - Correlated Brownian motion: models/correlated_brownian_motion.md
+      - Stationary bootstrap: models/stationary_bootstrap.md
+      - Singular spectrum analysis: models/singular_spectrum_analysis.md
+  - API reference:
+      - api/index.md
+      - Yield curves: api/yield_curves.md
+      - Short rates: api/short_rates.md
+      - Simulation: api/simulation.md
+      - Pricing: api/pricing.md
+      - Resampling: api/resampling.md
+      - Time series: api/time_series.md
+  - Changelog: changelog.md
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      check_paths: true
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_root_heading: true
+            show_root_full_path: false
+            show_source: false
+            show_signature_annotations: true
+            separate_signature: true
+            merge_init_into_class: true
+            members_order: source
+            filters: ["!^_"]
+            heading_level: 2
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

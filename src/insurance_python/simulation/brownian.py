@@ -12,40 +12,51 @@ __all__ = ["correlated_brownian_motion", "BrownianMotion"]
 
 def correlated_brownian_motion(mu:np.ndarray, E: np.ndarray, sampleSize: int, rng=None) ->np.ndarray:
     """
-    Algorithm generates samples of increments from a correlated Brownian motion with a given mean and Variance-Covariance matrix (E). 
-    The algorithm uses the fact that if you have n independent brownian motions, the samples given by "mu+ C*Z" are distributed as N(mu,E), where mu is the vector of means and C is the square root of the Variance-Covariance matrix.
-    For calculating the square root of the VarCovar matrix, the Cholesky decomposition is implemented.
+    Sample increments of a correlated multi-dimensional Brownian motion.
 
-    Arguments:
-        mu: Array with n elements containing the mean of each BM.
-        E: n x n numpy array with the Variance-Covariance matrix.
-        sampleSize: Integer representing the number of samples.
-        rng: None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
+    If Z holds n independent standard normal samples, ``mu + C @ Z`` is normal with mean ``mu`` and covariance
+    ``E = C @ C.T``. The square root C of ``E`` is calculated with the Cholesky decomposition.
 
-    Returns:
-        sampleSize x n numpy array containing sampled increments for the correlated Brownian motion.
-    
-    Raises:
-        ValueError if E is not a square, symmetric, positive semi-definite matrix of finite numbers, or if mu does not have
-        one element per Brownian motion (a single number is used for all of them).
+    Parameters
+    ----------
+    mu : array_like
+        Mean of each of the n Brownian motions. A single number is used for all of them.
+    E : array_like
+        The n x n variance-covariance matrix. It must be symmetric and positive semi-definite; a singular
+        matrix (a Brownian motion with zero variance, or perfectly correlated ones) is accepted.
+    sampleSize : int
+        Number of samples.
+    rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+        Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+        NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+        still makes results reproducible.
 
-    A singular E (a Brownian motion with zero variance, or perfectly correlated Brownian motions) is accepted.
+    Returns
+    -------
+    numpy.ndarray
+        A ``sampleSize`` x n array of sampled increments.
 
-    Note: 
-    The algorithm is not optimized for speed. If this would be useful to you, let us know and we can extend the code.
-    
-    Example of use:
-        import numpy as np
-        np.random.seed(1)
-        mu = [1, 2]
-        VarCovar = np.matrix('1, 0.8; 0.8, 3')
-        sampleSize = 5
-        out = correlated_brownian_motion(mu, VarCovar, sampleSize)
-        > [[ 2.62434536  2.35967826]
-          [ 0.47182825 -0.07086308]
-          [ 1.86540763 -0.84336473]
-          [ 2.74481176  2.22646118]
-          [ 1.3190391   1.87214124]]
+    Raises
+    ------
+    ValueError
+        If ``E`` is not a square, symmetric, positive semi-definite matrix of finite numbers, or ``mu`` does not
+        have one element per Brownian motion.
+
+    References
+    ----------
+    https://en.wikipedia.org/wiki/Brownian_motion
+
+    https://en.wikipedia.org/wiki/Cholesky_decomposition
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from insurance_python import correlated_brownian_motion
+    >>> E = np.array([[1, 0.8], [0.8, 3]])
+    >>> correlated_brownian_motion([1, 2], E, 3, rng=1)
+    array([[1.34558419, 3.5386611 ],
+           [1.33043708, 0.26240154],
+           [1.90535587, 3.41001832]])
     """
  
     rng = as_generator(rng)
@@ -106,43 +117,66 @@ def correlated_brownian_motion(mu:np.ndarray, E: np.ndarray, sampleSize: int, rn
 
 
 class BrownianMotion():
+    """
+    Sample paths of a one- or two-dimensional Brownian motion (Wiener process).
 
+    Parameters
+    ----------
+    x0 : float, default 0
+        Starting value of every path.
+
+    Examples
+    --------
+    >>> from insurance_python import BrownianMotion
+    >>> BrownianMotion(x0=0).generate_wiener_process(2, 0.5, rng=0)
+    array([ 0.        ,  0.08890469, -0.00450755,  0.44833965,  0.52251523])
+    """
     def __init__(self, x0: float = 0) -> None:
 
         self.x0 = float(x0)
 
     def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: float = None, rng=None) -> Union[np.ndarray, List[np.ndarray]]:
-        # GENERATE_WIENER_PROCESS calculates the sample paths of a one-dimensional Brownian motion or a two-dimensional Brownian motion with a correlation coefficient of rho.
-        # The function's output are two sample paths (realisations) of such a process, recorded on increments specified by dt. 
-        # W = generate_wiener_process(self, T, dt, rho)
-        #
-        # Arguments:   
-        #   self = reference to the current instance of the class. This class includes the x0 parameter that specifies the starting value of the Brownian motion
-        #   T    = float, specifying the maximum modeling time. ex. if T = 2 then modelling time will run from 0 to 2
-        #   dt   = float, specifying the length of each subinterval. ex. dt=0.1, then the time grid is 0, 0.1, 0.2, ..., T. T must be a multiple of dt 
-        #   rho  = float between -1 and 1, specifying the correlation coefficient of the Brownian motion. ex. rho = 0.4 means that two
-        #          Brownian procesess on the same modeling time interval have a correlation coefficient of 0.4. Without rho (None) the output is one Brownian motion
-        #          rng  = None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
-        #
-        # Returns:
-        #   W = without rho, an ndarray of length N, where N = T/dt + 1 is the number of points on the time grid 0, dt, ..., T.
-        #       With rho, a list of two such ndarrays, one for each Brownian motion. Every sample path starts at x0
-        #
-        # Example:
-        # The user wants to generate discrete sample paths of two Brownian motions with a correlation coefficient of 0.4.
-        #    The Brownian motions need to start at 0 at time 0 and run for 3 units of time with an increment of 0.5.
-        #
-        #   import numpy as np
-        #   from insurance_python import BrownianMotion
-        #   np.random.seed(0)
-        #   BrownianMotion(x0 = 0).generate_wiener_process(3, 0.5, 0.4)
-        #   [out] = [array([0.        , 1.24737338, 1.93944564, 3.26000856, 3.93182252,
-        #           3.85883577, 3.96068996]),
-        #           array([0.        , 0.75828086, 2.48737454, 2.38225126, 2.55288616,
-        #           2.7897897 , 3.77300833])]
-        #
-        # For more information see https://en.wikipedia.org/wiki/Brownian_motion
+        """
+        Sample a path of one Brownian motion, or of two correlated Brownian motions.
 
+        Each path starts at ``x0`` and adds independent normal increments with variance ``dt``.
+
+        Parameters
+        ----------
+        T : float, default 1
+            End of the path.
+        dt : float, default 0.001
+            Time step. ``T`` must be a multiple of ``dt``.
+        rho : float, optional
+            Correlation of two Brownian motions, between -1 and 1. Without it (None) one Brownian motion is returned.
+        rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+            Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+            NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+            still makes results reproducible.
+
+        Returns
+        -------
+        numpy.ndarray or list of numpy.ndarray
+            Without ``rho``, an array with the values at the times 0, ``dt``, ..., ``T``. With ``rho``, a list of two
+            such arrays, one for each Brownian motion.
+
+        Raises
+        ------
+        ValueError
+            If ``dt`` is not positive, ``T`` is not a positive multiple of ``dt``, or ``rho`` is not between -1 and 1.
+
+        References
+        ----------
+        https://en.wikipedia.org/wiki/Brownian_motion
+
+        Examples
+        --------
+        Two Brownian motions with correlation 0.4, from time 0 to 2 in steps of 0.5:
+
+        >>> from insurance_python import BrownianMotion
+        >>> BrownianMotion(x0=0).generate_wiener_process(2, 0.5, 0.4, rng=0)
+        [array([0.        , 0.08890469, 0.54175189, 0.16297644, 1.08504372]), array([ 0.        , -0.05005186,  0.19907007,  0.28190027,  1.26450579])]
+        """
         rng = as_generator(rng)
         if not dt > 0: # also rejects NaN
             raise ValueError("dt must be positive")
@@ -175,7 +209,9 @@ class BrownianMotion():
     generate_weiner_process = generate_wiener_process
 
     def simulate_Vasicek_Two_Factor(self, *args, **kwargs):
-        # Kept so that existing code keeps working; the model now lives in insurance_python.short_rates.vasicek
+        """
+        Deprecated. Use [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor] instead.
+        """
         warnings.warn(
             "BrownianMotion.simulate_Vasicek_Two_Factor is deprecated and will be removed in a future release; "
             "use insurance_python.simulate_vasicek_two_factor instead",

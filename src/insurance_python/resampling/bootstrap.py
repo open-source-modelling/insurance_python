@@ -9,39 +9,55 @@ __all__ = ["stationary_bootstrap", "optimal_block_length"]
 
 def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng=None)-> np.ndarray:
     """
-    Generate a bootstrapped sample of a time series using the stationary bootstrap method
-    (Politis & Romano, 1994). This method resamples data with random-length blocks to 
-    preserve temporal dependency.
-    
-    Args:     
-        data (numpy.ndarray): A 1-dimensional array containing the time-series data..
-        m (float): The average block length for resampling. Must be positive.
-        sample_length (int): The desired length of the bootstrapped sample. Must be a positive integer (a NumPy integer is fine).
-        rng (None, int or numpy.random.Generator): None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
-     
-    Returns:     
-        np.ndarray: An array of length `sample_length` containing the bootstrapped sample.
+    Resample a time series with the stationary bootstrap.
 
-    Raises:
-        ValueError: If m is not positive (or is NaN).
-        ValueError: If sample_length is not a positive integer.
-        ValueError: If data is not an numpy array.
-        ValueError: If data array is empty.
-        ValueError: If `data` is not a 1-dimensional numpy array.
-      
-    Example of use:
+    The stationary bootstrap of Politis and Romano (1994) resamples blocks of random length, so the resampled
+    series keeps the dependence between neighbouring observations. Block lengths are geometric with mean ``m``:
+    after each observation a new block starts with probability ``1 / m``. Blocks wrap around the end of the data.
+
+    Parameters
+    ----------
+    data : numpy.ndarray
+        The time series, a 1-dimensional array.
+    m : float
+        Mean block length. It must be positive; values below 1 act like 1 (every observation starts a new block).
+        [`optimal_block_length`][insurance_python.optimal_block_length] estimates it from the data.
+    sample_length : int
+        Length of the resampled series. It must be a positive integer.
+    rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+        Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+        NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+        still makes results reproducible.
+
+    Returns
+    -------
+    numpy.ndarray
+        The resampled series, of length ``sample_length``.
+
+    Raises
+    ------
+    ValueError
+        If ``m`` is not positive, ``sample_length`` is not a positive integer, or ``data`` is not a non-empty
+        1-dimensional numpy array.
+
+    Notes
+    -----
+    Implemented by Gregor Fabjan from Qnity Consultants on 12/11/2021.
+
+    References
+    ----------
+    Dimitris N. Politis and Joseph P. Romano (1994), The Stationary Bootstrap, Journal of the American Statistical
+    Association, 89:428, 1303-1313, DOI: 10.1080/01621459.1994.10476870
+
+    Examples
+    --------
     >>> import numpy as np
+    >>> from insurance_python import stationary_bootstrap
     >>> data = np.array([1,2,3,4,5,6,7,8,9,10])
     >>> m = 4
     >>> sample_length = 12
     >>> stationary_bootstrap(data, m, sample_length, rng=0)
     array([10.,  7.,  2.,  3.,  4.,  5.,  6.,  7.,  8.,  9., 10.,  8.])
-
-    Reference:
-    Dimitris N. Politis & Joseph P. Romano (1994) The Stationary Bootstrap, Journal of the American Statistical 
-        Association, 89:428, 1303-1313, DOI: 10.1080/01621459.1994.10476870    
-
-    Implemented by Gregor Fabjan from Qnity Consultants on 12/11/2021.
     """
 
     # Input validation
@@ -79,46 +95,48 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng=Non
 
 def optimal_block_length(data: np.ndarray) ->float:
     """
-    Function calculates the optimal parameter value when using a stationary bootstraping algorithm.
-    The method is based on the 2004 paper by Politis & White:
-    Dimitris N. Politis & Halbert White (2004) Automatic Block-Length Selection for the Dependent Bootstrap, Econometric Reviews, 
-    23:1, 53-70, DOI: 10.1081/ETC-120028836
+    Estimate the optimal mean block length of the stationary bootstrap.
 
-    The code was modified compared to Patton's implementation in that it takes as input a one dimensional time-series 
-    and returns the optimalblock size only for the stationary bootstrap algorithm.
-    
-    The time series must have at least 12 elements, otherwise a ValueError is raised. The first step estimates each
-    autocorrelation from the n - mmax observations after the first mmax = ceil(sqrt(n)) + 5, and below 12 elements
-    there are fewer than 3 of them.
-
+    Uses the automatic block-length selection of Politis and White (2004). Unlike Patton's original, it takes a one-dimensional series and returns only the block length for the
+    stationary bootstrap.
 
     Parameters
     ----------
-        data ... ndarray array containing the time-series that we wish to bootstrap.
-            Ex. np.array([0.4,0.2,0.1,0.4,0.3,0.1,0.3,0.4,0.2,0.5,0.1,0.2])
+    data : numpy.ndarray
+        The time series, a 1-dimensional array with at least 12 elements.
 
     Returns
     -------
-       Bstar ... optimal value of the parameter m, the mean block length. It is at most ceil(min(3*sqrt(n), n/3)) and can be below 1
-                 for weakly dependent data (stationary_bootstrap treats values below 1 like 1). Ex. 1
+    float
+        The mean block length ``m`` to pass to [`stationary_bootstrap`][insurance_python.stationary_bootstrap].
+        It is at most ``ceil(min(3 * sqrt(n), n / 3))`` and can be below 1 for weakly dependent data.
 
-    Example of use:
+    Raises
+    ------
+    ValueError
+        If the series has fewer than 12 elements. The first step estimates each autocorrelation from the
+        ``n - mmax`` observations after the first ``mmax = ceil(sqrt(n)) + 5``, and below 12 elements there are
+        fewer than 3 of them.
+
+    Notes
+    -----
+    Original MATLAB version by James P. LeSage (University of Toledo). This Python implementation is based on
+    Andrew J. Patton's MATLAB code, http://public.econ.duke.edu/~ap172/.
+
+    Implemented by Gregor Fabjan from Qnity Consultants on 12/11/2021.
+
+    References
+    ----------
+    Dimitris N. Politis and Halbert White (2004), Automatic Block-Length Selection for the Dependent Bootstrap,
+    Econometric Reviews, 23:1, 53-70, DOI: 10.1081/ETC-120028836
+
+    Examples
+    --------
     >>> import numpy as np
+    >>> from insurance_python import optimal_block_length
     >>> data = np.array([0.4,0.2,0.1,0.4,0.3,0.1,0.3,0.4,0.2,0.5,0.1,0.2])
     >>> float(optimal_block_length(data))
     4.0
-
-    Original Matlab version written by:
-    James P. LeSage, Dept of Economics
-    University of Toledo
-    2801 W. Bancroft St,
-    Toledo, OH 43606
-    jpl@jpl.econ.utoledo.edu
-
-    This Python implementation is based on Andrew J. Patton's Matlab code avalible at:
-    http://public.econ.duke.edu/~ap172/
-
-    Implemented by Gregor Fabjan from Qnity Consultants on 12/11/2021.
     """
     
     n = data.shape[0]
@@ -221,18 +239,27 @@ def optimal_block_length(data: np.ndarray) ->float:
 
 def mlag(x: np.ndarray,n)-> np.ndarray:
     """
-    Returns a numpy array in which the k-th column is the series x pushed down (lagged) by k places.
-    
+    Matrix of lagged copies of a series.
+
     Parameters
     ----------
-       x ... ndarray array for which the lagged matrix is calculated. np.array([1,2,3,4])
-       n ... integer specifying how many lags does the function consider
+    x : numpy.ndarray
+        The series, a 1-dimensional array.
+    n : int
+        Number of lags.
 
     Returns
     -------
-        xlag... ndarray contining the k-th lagged values in the k-th column of the matrix
+    numpy.ndarray
+        A ``len(x)`` x ``n`` array whose k-th column is ``x`` pushed down by k places, with zeros on top.
 
-    Example of use
+    Notes
+    -----
+    Original MATLAB version by James P. LeSage (University of Toledo). This Python implementation is based on
+    Andrew J. Patton's MATLAB code, http://public.econ.duke.edu/~ap172/.
+
+    Examples
+    --------
     >>> import numpy as np
     >>> x = np.array([1,2,3,4])
     >>> n = 2
@@ -241,20 +268,6 @@ def mlag(x: np.ndarray,n)-> np.ndarray:
            [1., 0.],
            [2., 1.],
            [3., 2.]])
-
-    The function was tested passing a numpy array (ndarray) as input and requires numpy to run.
-
-    Original Matlab version written by:
-    James P. LeSage, Dept of Economics
-    University of Toledo
-    2801 W. Bancroft St,
-    Toledo, OH 43606
-    jpl@jpl.econ.utoledo.edu
-
-    This Python implementation is based on Andrew J. Patton's Matlab code avalible at:
-    http://public.econ.duke.edu/~ap172/
-    
-    Implemented by Gregor Fabjan from Qnity Consultants on 12/11/2021
     """
     nobs = x.shape[0]
     out = np.zeros((nobs,n))
@@ -266,35 +279,31 @@ def mlag(x: np.ndarray,n)-> np.ndarray:
 
 def lam(x: np.ndarray)-> np.ndarray:
     """
-    Returns the value at points x of the Trapezoidal function. Trapezoidal funcion maps all numbers bigger than 1 or smaller than -1 to zero.
-    Values between -1/2 to 1/2 to 1 and the rest either on the line connecting (-1,0) to (-1/2,1) or (1/2,1) to (1,0).
+    Trapezoidal (flat-top) kernel used by the block length selection.
+
+    The kernel is 1 for ``|x| < 0.5``, falls linearly to 0 between ``|x| = 0.5`` and ``|x| = 1``, and is 0 beyond.
 
     Parameters
     ----------
-       x ... ndarray array of points on which we wish to apply the trapezoidal mapping. 
-           Ex. np.array([-1,0.2,0.3,0.7])
+    x : numpy.ndarray
+        Points at which to evaluate the kernel, a 1-dimensional array.
 
     Returns
     -------
-       out ... ndarray of mapped points Ex. array([0. , 1. , 1. , 0.6])
+    numpy.ndarray
+        The kernel at the points ``x``.
 
-    Example of use:
+    Notes
+    -----
+    Original MATLAB version by James P. LeSage (University of Toledo). This Python implementation is based on
+    Andrew J. Patton's MATLAB code, http://public.econ.duke.edu/~ap172/.
+
+    Examples
+    --------
     >>> import numpy as np
     >>> x = np.array([0.55])
     >>> lam(x)
     array([0.9])
-
-    Original Matlab version written by:
-    James P. LeSage, Dept of Economics
-    University of Toledo
-    2801 W. Bancroft St,
-    Toledo, OH 43606
-    jpl@jpl.econ.utoledo.edu
-
-    This Python implementation is based on Andrew J. Patton's Matlab code avalible at:
-    http://public.econ.duke.edu/~ap172/
-    
-    Implemented by Gregor Fabjan from Qnity Consultants on 12/11/2021.
     """
     
     nrow = x.shape[0]

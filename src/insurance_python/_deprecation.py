@@ -19,5 +19,5 @@ def deprecated_alias(func, old_name):
     wrapper.__name__ = old_name
     wrapper.__qualname__ = old_name
     # A short docstring of its own, so that documentation and doctests show the function only once
-    wrapper.__doc__ = f"Deprecated name of :func:`{func.__name__}`. Use {func.__name__} instead."
+    wrapper.__doc__ = f"Deprecated name of `{func.__name__}`. Use {func.__name__} instead."
     return wrapper

@@ -8,7 +8,27 @@ from ..short_rates.vasicek import simulate_vasicek_two_factor
 __all__ = ["ZeroCouponBond"]
 
 class ZeroCouponBond():
+    """
+    Zero-coupon bond paying 1 at maturity, priced by Monte Carlo under the two-factor Vasicek model.
 
+    Parameters
+    ----------
+    maturity : float
+        Maturity of the bond, in years. It must be positive.
+
+    Raises
+    ------
+    ValueError
+        If ``maturity`` is not positive.
+
+    Examples
+    --------
+    >>> from insurance_python import ZeroCouponBond
+    >>> bond = ZeroCouponBond(1)
+    >>> price = bond.price([0.01, 0.02], [1.0, 0.5], [0.01, 0.02], [0.01, 0.01], 0.5, 1, 0.1, 1000, rng=1)
+    >>> round(float(price), 4)
+    0.971
+    """
     def __init__(self,
                  maturity):
 
@@ -17,34 +37,45 @@ class ZeroCouponBond():
         self._T = maturity
 
     def price(self, r0, a, b, sigma, rho, T, dt, nScen, rng=None):
-        # PRICE calculates the price of a zero cupon bond paying 1 at its maturity (self._T) using Monte Carlo simulation
-        # of the nominal short rate and numeric integration: price = mean over scenarios of exp(-integral of r from 0 to maturity)
-        # price(self, r0, a, b, sigma, rho, T, dt, nScen)
-        #
-        # Arguments:
-        #   self  = reference to the current instance of the class.
-        #   r0    = list with 2 floats, starting interest rate of each vasicek process
-        #   a     = list with 2 floats, speed of reversion of each process that characterizes the velocity at which such trajectories will regroup around each b
-        #   b     = list with 2 floats, long term mean level of each process. All future trajectories of r will evolve around a mean level b in the long run
-        #   sigma = list with 2 floats, instantaneous volatility, amplitude of randomness of each process
-        #   rho   = float, specifying the correlation coefficient of the Brownian motion. ex. rho = 0.4 means that two
-        #             Brownian procesess on the same modeling time interval have a correlation coefficient of 0.4.
-        #   T     = float specifying the maximum modeling time of the simulation. Must be at least the maturity of the bond.
-        #   dt    = float specifying the length of each subinterval. ex. dt=0.1, then the time grid is 0, 0.1, 0.2, ..., T.
-        #             T and the maturity of the bond must be multiples of dt.
-        #   nScen = positive integer, number of simulated scenarios of which the mean is the price estimation
-        #   rng   = None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works. All scenarios are drawn from one stream of random numbers.
-        #
-        # Returns:
-        #   The price of the zero cupon bond, which is also stored in the property _price
-        #
-        # The integral of the rate uses the trapezoidal rule on the dt grid, so a coarse dt biases the price slightly
-        # (about 0.4% for a 5-year bond with dt = 0.5). Use a smaller dt when the price needs to be accurate.
-        #
-        # Example:
-        #   zero_coupon_bond = ZeroCouponBond(1)
-        #   zero_coupon_bond.price([0.014, 0.06], [0.8, 1], [0.01, 0.015], [0.05, 0.04], 0.6, 1, 0.1, 1000)
+        """
+        Monte Carlo price of the bond.
 
+        Simulates the nominal short rate with
+        [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor] and averages
+        ``exp(-integral of r from 0 to maturity)`` over the scenarios.
+
+        Parameters
+        ----------
+        r0, a, b, sigma, rho, T, dt
+            Parameters of [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor].
+            ``T`` must be at least the maturity of the bond, and the maturity must be a multiple of ``dt``.
+        nScen : int
+            Number of scenarios. It must be at least 1.
+        rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+            Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+            NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+            still makes results reproducible.
+            All scenarios are drawn from one stream of random numbers.
+
+        Returns
+        -------
+        float
+            The estimated price, which is also stored in the attribute ``_price``.
+
+        Raises
+        ------
+        TypeError
+            If ``nScen`` is not an integer.
+        ValueError
+            If ``nScen`` is below 1, ``dt`` is not positive, ``T`` is shorter than the maturity, or the maturity is
+            not a multiple of ``dt``.
+
+        Notes
+        -----
+        The integral of the rate uses the trapezoidal rule on the ``dt`` grid, so a coarse ``dt`` biases the price
+        slightly (about 0.4% for a 5-year bond with ``dt = 0.5``). Use a smaller ``dt`` when the price needs to be
+        accurate.
+        """
         rng = as_generator(rng)
         if isinstance(nScen, bool) or not isinstance(nScen, (int, np.integer)): # the number of scenarios sizes an array
             raise TypeError("nScen must be an integer")

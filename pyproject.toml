@@ -38,7 +38,7 @@ dependencies = [
 [project.optional-dependencies]
 plot = ["matplotlib", "seaborn"]
 dev = ["pytest", "pytest-cov", "ruff", "mypy", "build", "twine", "nbclient", "ipykernel"]
-docs = ["mkdocs-material", "mkdocstrings[python]"]
+docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
 [project.urls]
 Homepage = "https://github.com/open-source-modelling/insurance_python"
@@ -55,7 +55,10 @@ packages = ["src/insurance_python"]
 include = [
     "src/insurance_python",
     "tests",
+    "docs",
+    "mkdocs.yml",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "CITATION.cff",
     "pyproject.toml",
@@ -64,3 +67,4 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
 addopts = "--doctest-modules"
+doctest_optionflags = ["NORMALIZE_WHITESPACE"]

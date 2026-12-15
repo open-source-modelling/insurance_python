@@ -9,23 +9,45 @@ __all__ = ["nss_curve", "nss_loss", "nss_fit"]
 
 def nss_curve(T, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float):
     """
-    nss_curve calculates the interpolated/extrapolated curve at points in the array "T" using the Nelson-Siegel-Svensson algorithm,
-    parameterized with parameters beta0, beta1, beta2, beta3, lambda0, lambda1. It returns a numpy ndarray of points.
-    
-    Arguments:
-        T: n x 1 ndarray of maturities for which the user wants to calculate the corresponding rate.
-        beta0: 1 x 1 floating number, representing the first factor of the NSS parametrization.
-        beta1: 1 x 1 floating number, representing the second factor of the NSS parametrization.
-        beta2: 1 x 1 floating number, representing the third factor of the NSS parametrization.
-        beta3: 1 x 1 floating number, representing the fourth factor of the NSS parametrization.
-        lambda0: 1 x 1 floating number, representing the first shape parameter lambda of the NSS parametrization.
-        lambda1: 1 x 1 floating number, representing the second shape parameter lambda of the NSS parametrization.
-        
-    Returns:
-        n x 1 ndarray of interpolated/extrapolated points corresponding to maturities inside T. Where n is the length of the vector T.
-        At T = 0 the rate is the limit beta0 + beta1.
-        
-    Implemented by Gregor Fabjan from Qnity Consultants on  11/07/2023
+    Nelson-Siegel-Svensson rates at the maturities ``T``.
+
+    Parameters
+    ----------
+    T : array_like
+        Maturities, in years, at which to calculate the rates.
+    beta0 : float
+        Level factor: the long-term rate.
+    beta1 : float
+        Slope factor. The rate at maturity 0 is ``beta0 + beta1``.
+    beta2 : float
+        First curvature factor.
+    beta3 : float
+        Second curvature factor (the Svensson extension).
+    lambda0 : float
+        First shape parameter, which sets where the first hump lies. It must be positive.
+    lambda1 : float
+        Second shape parameter, which sets where the second hump lies. It must be positive.
+
+    Returns
+    -------
+    numpy.ndarray
+        The rates at the maturities ``T``, with the shape of ``T``. At ``T = 0`` the rate is the limit
+        ``beta0 + beta1``.
+
+    Notes
+    -----
+    Implemented by Gregor Fabjan from Qnity Consultants on 11/07/2023.
+
+    References
+    ----------
+    Bank for International Settlements, Zero-coupon yield curves: technical documentation, BIS Papers No 25, 2005. https://www.bis.org/publ/bppdf/bispap25l.pdf
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from insurance_python import nss_curve
+    >>> nss_curve(np.array([0, 1, 5, 10]), 0.04, -0.02, 0.01, 0.005, 2.0, 8.0).round(6)
+    array([0.02    , 0.026353, 0.036549, 0.039368])
     """
     T = np.asarray(T, dtype=float)
 
@@ -43,44 +65,94 @@ def nss_curve(T, beta0: float, beta1: float, beta2: float, beta3: float, lambda0
 
 def nss_loss(params: list, TimeVec, YieldVec):
     """
-    nss_loss calculates the residuals between the yield predicted by the NSS algorithm with the specified parameterization and the market observed ones.
-    
-    Arguments:
-        params: 6 x 1 tuple containing the 6 parameters of the NSS algorithm. The sequence of parameters needs to be (beta0, ..., beta3, lambda0, lambda1).
-        TimeVec: n x 1 ndarray of maturities for which the yields in YieldVec were observed.
-        YieldVec: n x 1 ndarray of observed yields.
-        
-    Returns:
-        1 x 1 float number, the sum of squared differences between the calculated points and observed data.
-        
-    Implemented by Gregor Fabjan from Qnity Consultants on  11/07/2023
+    Sum of squared differences between the Nelson-Siegel-Svensson curve and observed rates.
+
+    This is the objective that [`nss_fit`][insurance_python.nss_fit] minimises.
+
+    Parameters
+    ----------
+    params : sequence of float
+        The six parameters in the order ``(beta0, beta1, beta2, beta3, lambda0, lambda1)``.
+    TimeVec : array_like
+        The n maturities at which the rates ``YieldVec`` were observed.
+    YieldVec : array_like
+        The n observed rates.
+
+    Returns
+    -------
+    float
+        The sum of squared differences between the curve and the observed rates.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from insurance_python import nss_curve, nss_loss
+    >>> T = np.array([1, 5, 10])
+    >>> params = [0.04, -0.02, 0.01, 0.005, 2.0, 8.0]
+    >>> float(nss_loss(params, T, nss_curve(T, *params)))
+    0.0
     """
 
     return np.sum((nss_curve(TimeVec, params[0], params[1], params[2], params[3], params[4], params[5])-YieldVec)**2)
 
 def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, TimeVec, YieldVec) -> list:
     """
-    nss_fit uses the built-in minimize function from the Python's scipy package. The function sets up the parameters and the function nss_loss as to make it
-    compatible with the way minimize requires its arguments. The shape parameters lambda0 and lambda1 are kept positive. If the optimization does not converge, a RuntimeError is raised.
-    
-    Arguments:
-        beta0: 1 x 1 floating number, representing the first factor of the NSS parametrization.
-        beta1: 1 x 1 floating number, representing the second factor of the NSS parametrization.
-        beta2: 1 x 1 floating number, representing the third factor of the NSS parametrization.
-        beta3: 1 x 1 floating number, representing the fourth factor of the NSS parametrization.
-        lambda0: 1 x 1 floating number, representing the first shape parameter lambda of the NSS parametrization.
-        lambda1: 1 x 1 floating number, representing the second shape parameter lambda of the NSS parametrization.
-        TimeVec: n x 1 ndarray of maturities for which the yields in YieldVec were observed.
-        YieldVec: n x 1 ndarray of observed yields.
-        
-    Returns:
-        6 x 1 array of parameters and factors that best fit the observed yields.
-        
-    Source:
-    - https://docs.scipy.org/doc/scipy/reference/optimize.minimize-neldermead.html
-    - https://en.wikipedia.org/wiki/Nelder%E2%80%93Mead_method
-    
-    Implemented by Gregor Fabjan from Qnity Consultants on  11/07/2023
+    Fit the Nelson-Siegel-Svensson parameters to observed rates.
+
+    Minimises [`nss_loss`][insurance_python.nss_loss] with the Nelder-Mead method of ``scipy.optimize.minimize``,
+    starting from the given parameters. The shape parameters ``lambda0`` and ``lambda1`` are kept positive.
+
+    Parameters
+    ----------
+    beta0 : float
+        Starting value of the level factor: the long-term rate.
+    beta1 : float
+        Starting value of the slope factor. The rate at maturity 0 is ``beta0 + beta1``.
+    beta2 : float
+        Starting value of the first curvature factor.
+    beta3 : float
+        Starting value of the second curvature factor (the Svensson extension).
+    lambda0 : float
+        Starting value of the first shape parameter, which sets where the first hump lies. It must be positive.
+    lambda1 : float
+        Starting value of the second shape parameter, which sets where the second hump lies. It must be positive.
+    TimeVec : array_like
+        The n maturities at which the rates ``YieldVec`` were observed.
+    YieldVec : array_like
+        The n observed rates.
+
+    Returns
+    -------
+    numpy.ndarray
+        The six fitted parameters ``(beta0, beta1, beta2, beta3, lambda0, lambda1)``.
+
+    Raises
+    ------
+    RuntimeError
+        If the optimisation does not converge.
+
+    Notes
+    -----
+    Implemented by Gregor Fabjan from Qnity Consultants on 11/07/2023.
+
+    References
+    ----------
+    Bank for International Settlements, Zero-coupon yield curves: technical documentation, BIS Papers No 25, 2005. https://www.bis.org/publ/bppdf/bispap25l.pdf
+
+    https://docs.scipy.org/doc/scipy/reference/optimize.minimize-neldermead.html
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from insurance_python import nss_fit, nss_loss
+    >>> T = np.array([1, 2, 3, 5, 7, 10, 20, 30])
+    >>> observed = np.array([0.026, 0.029, 0.031, 0.035, 0.037, 0.039, 0.041, 0.041])
+    >>> start = [0.03, -0.01, 0.0, 0.0, 1.0, 5.0]
+    >>> params = nss_fit(*start, T, observed)
+    >>> len(params)
+    6
+    >>> bool(nss_loss(params, T, observed) < nss_loss(start, T, observed))
+    True
     """
 
     bounds = [(None, None)] * 4 + [(1e-6, None)] * 2 # the shape parameters lambda0 and lambda1 must be positive

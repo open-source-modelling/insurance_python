@@ -1,0 +1,94 @@
+# Changelog
+
+All notable changes to this project are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[semantic versioning](https://semver.org/).
+
+## [Unreleased] - 1.1.0
+
+The models are now one installable Python package, `insurance-python`, imported as `insurance_python`.
+
+### Added
+
+- `pyproject.toml`, so the package installs with `pip install .` (or `pip install -e ".[plot]"` while developing).
+  It needs Python 3.11 or later, NumPy 2.0 or later, SciPy and pandas.
+- Optional extras: `plot` (matplotlib and seaborn, needed only by the plotting methods of `SSA`), `dev` (test and
+  build tools) and `docs` (the documentation site).
+- Every name is imported from the top of the package, for example `from insurance_python import sw_calibrate`.
+- An `rng` argument on every function that draws random numbers: `simulate_vasicek_one_factor`,
+  `simulate_vasicek_two_factor`, `simulate_hull_white_one_factor`, `simulate_dothan_one_factor`,
+  `simulate_black_scholes`, `correlated_brownian_motion`, `BrownianMotion.generate_wiener_process`,
+  `ZeroCouponBond.price`, `stationary_bootstrap` and `SSA`. It takes an integer seed, a
+  `numpy.random.SeedSequence` or a `numpy.random.Generator`, which give reproducible results without touching
+  NumPy's global random state. The default, `None`, uses the global random state as before, so `np.random.seed`
+  still makes results reproducible. A seed passed as `rng` gives different numbers from the same seed passed to
+  `np.random.seed`.
+- `simulate_vasicek_two_factor` as a function of its own; it used to be a method of `BrownianMotion`.
+- A documentation site built with MkDocs from the `docs` folder and the docstrings (`mkdocs serve`).
+- Docstring examples are run as tests (`pytest --doctest-modules`), and the example scripts and notebooks are
+  run by the test suite.
+
+### Changed
+
+- The code moved to `src/insurance_python`, grouped by use: `yield_curves`, `short_rates`, `simulation`,
+  `pricing`, `resampling` and `time_series`. Duplicate copies of the Smith-Wilson and stationary bootstrap code
+  were merged.
+- The functions were renamed to snake_case (see the table below). The old names still work but give a
+  `DeprecationWarning`.
+- `SSA` no longer imports matplotlib and seaborn when the package is imported. They are imported when a plot is
+  drawn; if they are missing, the error says to run `pip install insurance-python[plot]`.
+- Example scripts, notebooks and data files moved to `examples/<model>/` and are not part of the installed
+  package. The explanations from the per-model READMEs moved to the documentation pages in `docs/models/`.
+- Docstrings follow the NumPy style.
+- `pytest` is no longer a runtime requirement.
+
+### Deprecated
+
+These names will be removed in a future release. Each one warns and calls the new name.
+
+| Old name | New name | Module |
+|----------|----------|--------|
+| `SWHeart` | `wilson_kernel` | `yield_curves.smith_wilson` |
+| `SWCalibrate` | `sw_calibrate` | `yield_curves.smith_wilson` |
+| `SWExtrapolate` | `sw_extrapolate` | `yield_curves.smith_wilson` |
+| `Galfa` | `alpha_gap` | `yield_curves.smith_wilson` |
+| `BisectionAlpha` | `calibrate_alpha` | `yield_curves.smith_wilson` |
+| `NelsonSiegelSvensson` | `nss_curve` | `yield_curves.nelson_siegel_svensson` |
+| `NSSGoodFit` | `nss_loss` | `yield_curves.nelson_siegel_svensson` |
+| `NSSMinimize` | `nss_fit` | `yield_curves.nelson_siegel_svensson` |
+| `simulate_Vasicek_One_Factor` | `simulate_vasicek_one_factor` | `short_rates.vasicek` |
+| `BrownianMotion.simulate_Vasicek_Two_Factor` (method) | `simulate_vasicek_two_factor` (function) | `short_rates.vasicek` |
+| `simulate_Hull_White_One_Factor` | `simulate_hull_white_one_factor` | `short_rates.hull_white` |
+| `simulate_Dothan_One_Factor` | `simulate_dothan_one_factor` | `short_rates.dothan` |
+| `CorBrownian` | `correlated_brownian_motion` | `simulation.brownian` |
+| `OptimalLength` | `optimal_block_length` | `resampling.bootstrap` |
+| `ssaBasic` | `SSA` | `time_series.ssa` |
+
+`simulate_black_scholes`, `stationary_bootstrap`, `BrownianMotion` and `ZeroCouponBond` keep their names. The
+older method names `BrownianMotion.generate_weiner_process` and `ZeroCouponBond.price_Vasicek_Two_Factor` still
+work, without a warning, as other names for `generate_wiener_process` and `price`.
+
+### Where the old files went
+
+| Old file | New module |
+|----------|------------|
+| `smith_wilson/SWHeart.py`, `SWCalibrate.py`, `SWExtrapolate.py` and their copies in `bisection_alpha/` | `insurance_python.yield_curves.smith_wilson` |
+| `bisection_alpha/bisection_alpha.py` | `insurance_python.yield_curves.smith_wilson` |
+| `nelson_siegel_svensson/nelsonsiegelsvensson.py` | `insurance_python.yield_curves.nelson_siegel_svensson` |
+| `vasicek_one_factor/Vasicek_one_factor.py` | `insurance_python.short_rates.vasicek` |
+| `vasicek_two_factor/Vasicek.py` | `insurance_python.short_rates.vasicek` and `insurance_python.simulation.brownian` |
+| `vasicek_two_factor/Pricing.py` | `insurance_python.pricing.zero_coupon_bond` |
+| `hull_white_one_factor/simulate_Hull_White_One_Factor.py` | `insurance_python.short_rates.hull_white` |
+| `dothan_one_factor/Dothan_one_factor.py` | `insurance_python.short_rates.dothan` |
+| `black_scholes/simulate_black_scholes.py` | `insurance_python.simulation.black_scholes` |
+| `correlated_brownian_motion/CorBM.py` | `insurance_python.simulation.brownian` |
+| `stationary_bootstrap/stationary_bootstrap.py` and `stationary_bootstrap_calibration/stationary_bootstrap_calibrate.py` | `insurance_python.resampling.bootstrap` |
+| `singular_spectrum_analysis/ssaBasic.py` | `insurance_python.time_series.ssa` |
+
+### Removed
+
+- The per-folder `LICENSE` files; the root `LICENSE` (MIT) covers the whole project.
+
+## [1.0.0] - 2026-10-20
+
+The collection of standalone model folders, as cited in `CITATION.cff`.

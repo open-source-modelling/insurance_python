@@ -41,32 +41,32 @@
 | [Singular Spectrum analysis]      | [Paper SSA]                | Non-parametric technique used for time series analysis and forecasting.       |
 
 
-[Singular Spectrum analysis]:https://github.com/open-source-modelling/insurance_python/tree/main/examples/singular_spectrum_analysis
+[Singular Spectrum analysis]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/singular_spectrum_analysis.md
 [Paper SSA]:https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5136637
 [Quant Exchange]:https://quant.stackexchange.com/questions/16017/for-the-dothan-model-eqbt-infty
-[Dothan one factor]:https://github.com/open-source-modelling/insurance_python/tree/main/examples/dothan_one_factor
+[Dothan one factor]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/dothan.md
 [Wiki Hull White]:https://en.wikipedia.org/wiki/Hull%E2%80%93White_model
-[1F Hull White]:https://github.com/open-source-modelling/insurance_python/tree/main/examples/hull_white_one_factor
-[Smith_Wilson]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/smith_wilson
+[1F Hull White]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/hull_white.md
+[Smith_Wilson]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/smith_wilson.md
 [Technical-documentation]: https://www.eiopa.europa.eu/document/download/df541a50-a9e7-458b-86ae-6ad16c2d6a29_en?filename=16-09-2022%20Technical%20documentation
-[Stationary_boot_calib]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/stationary_bootstrap_calibration
+[Stationary_boot_calib]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/stationary_bootstrap.md
 [Whitepaper-2004]: http://public.econ.duke.edu/~ap172/Politis_White_2004.pdf
-[Stationary_bootstrap]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/stationary_bootstrap
+[Stationary_bootstrap]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/stationary_bootstrap.md
 [Politis-Romano-1994]: https://www.jstor.org/stable/2290993
-[Calibration_of_alpha]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/bisection_alpha
-[Correlated Brownian]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/correlated_brownian_motion
+[Calibration_of_alpha]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/calibrate_alpha.md
+[Correlated Brownian]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/correlated_brownian_motion.md
 [Wiki Brownian motion]: https://en.wikipedia.org/wiki/Brownian_motion
-[Nel_Si_Svensson]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/nelson_siegel_svensson
+[Nel_Si_Svensson]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/nelson_siegel_svensson.md
 [BIS whitepaper]: https://www.bis.org/publ/bppdf/bispap25l.pdf
-[Black_Scholes]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/black_scholes
+[Black_Scholes]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/black_scholes.md
 [Wiki Black&Scholes]: https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_model
-[Vasicek one factor]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/vasicek_one_factor
+[Vasicek one factor]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/vasicek_one_factor.md
 [Wiki Vasicek]: https://en.wikipedia.org/wiki/Vasicek_model
-[Vasicek two factor]: https://github.com/open-source-modelling/insurance_python/tree/main/examples/vasicek_two_factor
+[Vasicek two factor]: https://github.com/open-source-modelling/insurance_python/blob/main/docs/models/vasicek_two_factor.md
 
 ## Getting started
 
-The models are an installable Python package, `insurance_python`, in the [src/insurance_python](src/insurance_python) folder. Install it from the root of the repository with `pip install -e ".[plot]"` (the `plot` extra adds matplotlib and seaborn, which only the plotting functions of singular spectrum analysis need), then import it:
+The models are an installable Python package, `insurance_python`. Install it from the root of the repository with `pip install -e ".[plot]"` (the `plot` extra adds matplotlib and seaborn, which only the plotting functions of singular spectrum analysis need), then import it:
 
 ```python
 import numpy as np
@@ -78,9 +78,22 @@ b = sw_calibrate(rates, maturities, ufr=0.036, alpha=0.15)
 curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
 ```
 
-Each algorithm has its own folder in [examples](examples), with a README that explains the method and, for most of them, an example script or notebook. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`. The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`); the old names still work but give a `DeprecationWarning`.
+## Documentation
 
-To run the tests, install the development requirements with `pip install -r requirements-dev.txt` (this installs the package in editable mode with `pytest`) and run `pytest` from the root of the repository.
+Each algorithm in the table above links to its page in the [docs](docs) folder, which explains the method and has a worked example. The [API reference](docs/api/index.md) is generated from the docstrings in the code. To read the documentation as a website, install the `docs` extra and start a local server from the root of the repository:
+
+```bash
+pip install -e ".[docs]"
+mkdocs serve
+```
+
+The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`); the old names still work but give a `DeprecationWarning`. The [changelog](CHANGELOG.md) lists every rename.
+
+The [examples](examples) folder has scripts, notebooks and data that use the package. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`.
+
+## Development
+
+To run the tests, install the development requirements with `pip install -r requirements-dev.txt` (this installs the package in editable mode with `pytest`) and run `pytest` from the root of the repository. It runs the tests, the examples in the docstrings, and the example scripts and notebooks.
 
 <b> New suggestions for algorithms are welcome. </b>
 

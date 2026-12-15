@@ -12,56 +12,61 @@ from ..simulation.brownian import BrownianMotion
 __all__ = ["simulate_vasicek_one_factor", "simulate_vasicek_two_factor"]
 
 def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.1, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
-    """ Simulates a temporal series of interest rates using the One Factor Vasicek model
-     interest_rate_simulation = simulate_vasicek_one_factor(r0, a, lam, sigma, T, dt)
-    
-     Arguments:
-       r0    = float, starting interest rate of the vasicek process. Can be negative.
-       a     = float, speed of reversion parameter that characterizes the velocity at which such trajectories will regroup around lam in time. Must be positive.
-       lam   = float, long term mean level that all future trajectories will evolve around. Can be negative.
-       sigma = float, instantaneous volatility of the rate. It is an absolute volatility in units of the rate: sigma = 0.01 means changes of about 1 percentage point per year. Must be non-negative; sigma = 0 gives the deterministic path.
-       T     = float, end modelling time. From 0 to T the time series runs. Must be positive.
-       dt    = float, increment of time that the process runs on. Ex. dt = 0.1 then the time series is 0, 0.1, 0.2,... Must be positive, and T must be a multiple of dt.
-       rng   = None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
+    """
+    Simulate a path of the short rate with the one-factor Vasicek model.
 
-     Returns:
-       interest_rate_simulation = N x 1 Pandas DataFrame where index is modelling time and values are a realisation of the interest rate
+    The rate follows ``dr = a * (lam - r) * dt + sigma * dW`` and is simulated with its exact transition
+    distribution, so the result does not depend on the size of ``dt``.
 
-     Raises:
-       ValueError if a, T or dt is not positive, sigma is negative, T is not a multiple of dt, or any input is NaN or infinite.
+    Parameters
+    ----------
+    r0 : float, default 0.1
+        Starting rate. It can be negative.
+    a : float, default 1.0
+        Speed of mean reversion: how fast paths return towards ``lam``. It must be positive.
+    lam : float, default 0.1
+        Long-term mean level of the rate. It can be negative.
+    sigma : float, default 0.2
+        Absolute volatility of the rate, in units of the rate: 0.01 means changes of about 1 percentage point a year.
+        It must be non-negative; 0 gives the deterministic path.
+    T : float, default 52
+        End of the simulation, in years. It must be positive.
+    dt : float, default 0.1
+        Time step, in years. ``T`` must be a multiple of ``dt``.
+    rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+        Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+        NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+        still makes results reproducible.
 
-     Example:
-       Model the interest rate which is 10% today. The absolute volatility of the rate is 2 percentage points per year (sigma = 0.02). The external analysis points out that the mean reversion parameter is 1 and the long-term interest rate level is 10%. The user is interested in an interest rate projection of the next 10 years in increments of 6 months (0.5 years)
+    Returns
+    -------
+    pandas.DataFrame
+        One column, ``"Interest Rate"``, indexed by ``"Time"`` from 0 to ``T`` in steps of ``dt``.
 
-       import pandas as pd
-       import numpy as np
+    Raises
+    ------
+    ValueError
+        If ``a``, ``T`` or ``dt`` is not positive, ``sigma`` is negative, ``T`` is not a multiple of ``dt``,
+        or an input is NaN or infinite.
 
-       np.random.seed(1)
-       simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 10, 0.5)
-       [out] =       Interest Rate
-               Time               
-               0.0        0.100000
-               0.5        0.118264
-               1.0        0.104199
-               1.5        0.096608
-               2.0        0.085878
-               2.5        0.101165
-               3.0        0.074829
-               3.5        0.104351
-               4.0        0.094080
-               4.5        0.099997
-               5.0        0.097194
-               5.5        0.114738
-               6.0        0.085775
-               6.5        0.087747
-               7.0        0.088250
-               7.5        0.105621
-               8.0        0.091042
-               8.5        0.092628
-               9.0        0.085658
-               9.5        0.091776
-               10.0       0.101565
-     For more information see https://en.wikipedia.org/wiki/Vasicek_model
+    References
+    ----------
+    https://en.wikipedia.org/wiki/Vasicek_model
+
+    Examples
+    --------
+    A rate of 10% today, mean reversion speed 1 towards 10%, volatility 2 percentage points a year,
+    simulated for 10 years in half-year steps:
+
+    >>> from insurance_python import simulate_vasicek_one_factor
+    >>> simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 10, 0.5, rng=1).head()
+          Interest Rate
+    Time
+    0.0        0.100000
+    0.5        0.103886
+    1.0        0.111595
+    1.5        0.110748
+    2.0        0.091867
     """
     
     rng = as_generator(rng)
@@ -93,32 +98,58 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
 
 
 def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[float] = (1.0, 1.0), b: Sequence[float] = (0.1, 0.1), sigma: Sequence[float] = (0.2, 0.2), rho: float = 0.5, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
-    # SIMULATE_VASICEK_TWO_FACTOR calculates a posible sample path of the nominal interest rate by simulating the real rate and inflation. Both are assumed to follow a mean-reverting vasicek process,
-    # simulated with its exact transition distribution
-    # interest_rate_simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt)
-    #
-    # Arguments:
-        #   r0    = list with 2 floats, starting interest rate of each vasicek process  
-    #   a     = list with 2 floats, speed of reversion of each process that characterizes the velocity at which such trajectories will regroup around each b
-    #   b     = list with 2 floats, long term mean level of each process. All future trajectories of r will evolve around a mean level b in the long run 
-    #   sigma = list with 2 floats, instantaneous volatility, amplitude of randomness of each process
-    #   rho  = float between -1 and 1, specifying the correlation coefficient of the Brownian motion. ex. rho = 0.4 means that two
-    #             Brownian procesess on the same modeling time interval have a correlation coefficient of 0.4.
-    #   T    = float specifying the maximum modeling time. ex. if T = 2 then modelling time will run from 0 to 2
-    #   dt   = float specifying the length of each subinterval. ex. dt=0.1, then the time grid is 0, 0.1, 0.2, ..., T. T must be a multiple of dt 
-    #   rng  = None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
-    #
-    # Returns:
-    #   interest_rate_simulation = pandas dataframe indexed by modelling time with 2 columns: the real interest rate and the nominal interest rate (real rate + inflation)
-    #
-    # Example:
-    #
-    #   import numpy as np       
-    #   import pandas as pd
-    #   simulate_vasicek_two_factor([0.1, 0.2], [1.0, 0.5],[0.1, 0.2], [0.2, 0.2], 0.5, 52,0.1)
-    #   [out]  pandas dataframe indexed by time with 2 columns and 521 rows (times 0, 0.1, ..., 52)
-    #
+    """
+    Simulate the real and nominal short rate with a two-factor Vasicek model.
 
+    The real rate and inflation each follow a Vasicek process, ``dx = a * (b - x) * dt + sigma * dW``, driven by
+    Brownian motions with correlation ``rho``. Both are simulated with their exact joint transition distribution.
+    The nominal rate is the real rate plus inflation.
+
+    Parameters
+    ----------
+    r0 : sequence of 2 floats, default (0.1, 0.1)
+        Starting values of the real rate and of inflation.
+    a : sequence of 2 floats, default (1.0, 1.0)
+        Speeds of mean reversion of the two processes. They must be non-negative.
+    b : sequence of 2 floats, default (0.1, 0.1)
+        Long-term mean levels of the two processes.
+    sigma : sequence of 2 floats, default (0.2, 0.2)
+        Absolute volatilities of the two processes. They must be non-negative.
+    rho : float, default 0.5
+        Correlation of the two Brownian motions, between -1 and 1.
+    T : float, default 52
+        End of the simulation, in years.
+    dt : float, default 0.1
+        Time step, in years. ``T`` must be a multiple of ``dt``.
+    rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+        Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+        NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+        still makes results reproducible.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ``"Real Interest Rate"`` and ``"Nominal Interest Rate"``, indexed by ``"Time"`` from 0 to ``T``
+        in steps of ``dt``.
+
+    Raises
+    ------
+    ValueError
+        If ``r0``, ``a``, ``b`` or ``sigma`` does not have 2 elements, ``rho`` is not between -1 and 1, ``dt`` is
+        not positive, ``a`` or ``sigma`` is negative, or ``T`` is not a multiple of ``dt``.
+
+    Examples
+    --------
+    >>> from insurance_python import simulate_vasicek_two_factor
+    >>> simulate_vasicek_two_factor([0.01, 0.02], [1.0, 0.5], [0.01, 0.02], [0.01, 0.01], 0.5, 2, 0.5, rng=1)
+          Real Interest Rate  Nominal Interest Rate
+    Time
+    0.0             0.010000               0.030000
+    0.5             0.011943               0.037491
+    1.0             0.013036               0.031306
+    1.5             0.016931               0.040843
+    2.0             0.011185               0.035711
+    """
     rng = as_generator(rng)
     for name, value in [("r0", r0), ("a", a), ("b", b), ("sigma", sigma)]: # a third element would be ignored without an error
         if np.size(value) != 2:
@@ -168,8 +199,7 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
 
     data = {'Time' : time, 'Real Interest Rate' : r_e, 'Nominal Interest Rate' : r_s}
 
-    interest_rate_simulation = pd.DataFrame.from_dict(data = data)
-    interest_rate_simulation.set_index('Time', inplace = True)
+    interest_rate_simulation = pd.DataFrame.from_dict(data = data).set_index('Time') # pandas 3.1 deprecates inplace = True
 
     return interest_rate_simulation
 

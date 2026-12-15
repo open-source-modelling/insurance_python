@@ -9,54 +9,55 @@ from .._deprecation import deprecated_alias
 __all__ = ["simulate_dothan_one_factor"]
 
 def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: int = 52, dt = 0.1, rng=None) -> pd.DataFrame:
-    """ Simulates a temporal series of interest rates using the One Factor Dothan model
-     interest_rate_simulation = simulate_dothan_one_factor(r0, a, sigma, T, dt)
+    """
+    Simulate a path of the short rate with the one-factor Dothan model.
 
-     The short rate follows dr = -a * r * dt + sigma * r * dW, a geometric Brownian motion. It is simulated exactly:
-     r(t + dt) = r(t) * exp((-a - sigma^2 / 2) * dt + sigma * sqrt(dt) * Z) with Z standard normal, so the rate stays positive.
+    The rate follows the geometric Brownian motion ``dr = -a * r * dt + sigma * r * dW``. It is simulated exactly,
+    ``r(t + dt) = r(t) * exp((-a - sigma^2 / 2) * dt + sigma * sqrt(dt) * Z)`` with Z standard normal, so the
+    rate stays positive.
 
-     Args:
-       r0 (float): starting interest rate of the geometric Brownian process
-       a  (float): market price of risk. It enters the dynamics as the drift coefficient -a above.
-       sigma (float): instantaneous volatility measures instant by instant the amplitude of randomness entering the system
-       T (integer): end modelling time. From 0 to T the time series runs.
-       dt (float): increment of time that the process runs on. Ex. dt = 0.1 then the time series is 0, 0.1, 0.2,... T must be a multiple of dt.
-       rng (None, int or numpy.random.Generator): None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
+    Parameters
+    ----------
+    r0 : float, default 0.1
+        Starting rate.
+    a : float, default 1.0
+        Market price of risk. It enters the dynamics as the drift coefficient ``-a``.
+    sigma : float, default 0.2
+        Relative volatility of the rate.
+    T : float, default 52
+        End of the simulation, in years.
+    dt : float, default 0.1
+        Time step, in years. ``T`` must be a multiple of ``dt``.
+    rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+        Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+        NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+        still makes results reproducible.
 
-     Returns:
-       N x 1 DataFrame where index is modelling time and values are a realisation of the interest rate
-    
-     Example:
-       Model the interest rate which is 10% today. The annualized instant volatility is 20%. The market price of risk is 1. The user is interested in an interest rate projection of the next 10 years in increments of 6 months (0.5 years)
-    
-       import pandas as pd
-       import numpy as np
-    
-       np.random.seed(1)
-       simulate_dothan_one_factor(0.1, 1.0, 0.2, 10, 0.5)
-       [out] =       Interest Rate
-               Time               
-               0.0        0.100000
-               0.5        0.075557
-               1.0        0.041611
-               1.5        0.023189
-               2.0        0.011964
-               2.5        0.008120
-               3.0        0.003521
-               3.5        0.002706
-               4.0        0.001459
-               4.5        0.000917
-               5.0        0.000531
-               5.5        0.000392
-               6.0        0.000176
-               6.5        0.000101
-               7.0        0.000057
-               7.5        0.000041
-               8.0        0.000021
-               8.5        0.000012
-               9.0        0.000006
-               9.5        0.000004
-               10.0       0.000003
+    Returns
+    -------
+    pandas.DataFrame
+        One column, ``"Interest Rate"``, indexed by ``"Time"`` from 0 to ``T`` in steps of ``dt``.
+
+    Raises
+    ------
+    ValueError
+        If ``T`` is not a positive multiple of ``dt``.
+
+    References
+    ----------
+    https://quant.stackexchange.com/questions/16017/for-the-dothan-model-eqbt-infty
+
+    Examples
+    --------
+    >>> from insurance_python import simulate_dothan_one_factor
+    >>> simulate_dothan_one_factor(0.1, 1.0, 0.2, 2, 0.5, rng=1)
+          Interest Rate
+    Time
+    0.0        0.100000
+    0.5        0.063057
+    1.0        0.042531
+    1.5        0.026762
+    2.0        0.013365
     """
     rng = as_generator(rng)
     steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996

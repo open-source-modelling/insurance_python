@@ -30,28 +30,80 @@ sns = _OptionalModule("seaborn")
 
 class SSA:
     """
-    SSABASIC performs a basic version of Singula Spectrum Analysis
-    This class implements the Singular Spectrum Analysis (SSA) according to the contents of the book "Analysis of Time Series Structure: SSA and Related Techniques", N. Golyandina, V. Nekrutkin, and A. Zhigljavsky, 2001.
-    From the introduction: SSA is essentially a model-free technique; it is more an exploratory, modelbuilding technique than a confirmatory procedure. It aims at a decomposition of the original series into a sum of a small number of interpretable components such as a
-    slowly varying trend, oscillatory components and a structureless noise. The main concept in studying the SSA properties is separability, which characterizes how well different components can be separated from each other.
-    Basic SSA analysis consists of four steps:
-    1) Embedding
-    2) Singular Value Decomposition (this and the previous step are performed within the class contructor)
-    3) Grouping (this step is performed by the grouping method)
-    4) Diagonal Averaging (this step is performed by the method hankelization)
-    The previous steps lay the groundwork for capturing the data generation process through the reconstruction method.
-    Finally, the forecast is made using the forecast method, which applies a linear recursive formula.
-    Diagnostic methods included in this class are:
-    wcorrelation: weighted correlation to assess how separate are groups;
-    plotSingularValue: scree plot to identify the leading singular values;
-    scatterplotseigenvectors: scatter plot of the eigenvectors to capture the periodicy of their respective principal component;
-    crossval_r0 and crossval_L0: respectively, the cross validation of the number of eigen-triples needed for signal reconstruction and the number of lags necessary to single out the relevant signal components (eigen-triples).
-    Validation methods included in this class are:
-    validateG0: ensures G0 is a non-empty, positive, numeric and without gaps array or scalar. Moreover, max(G0) < L0 + 1 and length(G0) < L0 + 1;
-    validateL0: ensures L0 is a positive scalar less than half the number of observation;
-    validateR0: ensures r0 is a non-empty, positive, numeric array or scalar and the max(r0) < L0 + 1;
-    validateNumVal: ensures NumVal is a positive scalar less then or equal to the embedding dimension.
-    backtest: evaluate the SSA forecast robustness by splitting the data sample into in-sample and out-of-sample sets. Perform the forecast on the in-sample data and compare the obtained forecast with the known data from the out-of-sample set.
+    Basic singular spectrum analysis (SSA) of a time series.
+
+    SSA is a model-free technique that decomposes a series into a small number of interpretable components, such as
+    a slowly varying trend, oscillations and noise. Basic SSA has four steps:
+
+    1. Embedding: the centred series is turned into its trajectory (Hankel) matrix, with ``L0 + 1`` rows.
+    2. Singular value decomposition of the trajectory matrix. These two steps run when the object is created.
+    3. Grouping of the eigen-triples, see [`grouping`][insurance_python.SSA.grouping].
+    4. Diagonal averaging back to series, see [`hankelization`][insurance_python.SSA.hankelization].
+
+    [`reconstruction`][insurance_python.SSA.reconstruction] rebuilds the signal from chosen eigen-triples, and
+    [`forecast`][insurance_python.SSA.forecast] extends it with the linear recurrent formula, with bootstrap
+    confidence intervals. Diagnostics: [`wcorrelation`][insurance_python.SSA.wcorrelation],
+    [`plotSingularValues`][insurance_python.SSA.plotSingularValues],
+    [`scatterplotsEigenvectors`][insurance_python.SSA.scatterplotsEigenvectors],
+    [`crossval_r0`][insurance_python.SSA.crossval_r0], [`crossval_L0`][insurance_python.SSA.crossval_L0] and
+    [`backtest`][insurance_python.SSA.backtest].
+
+    The plotting methods need matplotlib and seaborn: ``pip install insurance-python[plot]``.
+
+    Parameters
+    ----------
+    x : numpy.ndarray
+        The time series, a 1-dimensional array or a row or column vector.
+    L0 : int or None
+        Number of lags (window length minus 1). If it is larger than half the number of observations it is
+        reduced to ``N / 2`` with a warning; None sets it to ``N / 2``.
+    rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+        Source of random numbers for the residual bootstrap of [`forecast`][insurance_python.SSA.forecast].
+        An integer seed or a Generator gives reproducible results without changing NumPy's global random state.
+        None (the default) uses NumPy's global random state.
+
+    Attributes
+    ----------
+    N : int
+        Number of observations.
+    mX : float
+        Mean of the series.
+    x : numpy.ndarray
+        The centred series, a (1, N) row vector.
+    L : int
+        Number of lags actually used.
+    H : numpy.ndarray
+        Trajectory (Hankel) matrix of the centred series.
+    U, S, V : numpy.ndarray
+        Singular value decomposition of ``H``: ``H = U @ S @ V.T``.
+
+    Raises
+    ------
+    TypeError
+        If ``x`` is not a numeric numpy array, or ``L0`` is not an integer.
+    ValueError
+        If ``x`` is not a vector, or ``L0`` is below 1.
+
+    References
+    ----------
+    N. Golyandina, V. Nekrutkin and A. Zhigljavsky (2001), Analysis of Time Series Structure: SSA and Related
+    Techniques, Chapman and Hall/CRC.
+
+    https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5136637
+
+    Examples
+    --------
+    A trend plus a 12-period cycle, reconstructed from 3 eigen-triples and forecast 4 periods ahead:
+
+    >>> import numpy as np
+    >>> from insurance_python import SSA
+    >>> x = np.sin(np.arange(60) * 2 * np.pi / 12) + np.arange(60) / 30
+    >>> ssa = SSA(x, 24, rng=0)
+    >>> print(ssa.reconstruction(3)[0, :4].round(4))
+    [0.4768 0.9367 1.2629 1.3665]
+    >>> xM, xCi, xSamp = ssa.forecast(3, 4, num_samp=50)
+    >>> xM.shape, xCi.shape, xSamp.shape
+    ((1, 64), (2, 4), (50, 4))
     """
 
     def __init__(self, x: np.ndarray, L0: int, rng=None):
@@ -96,7 +148,14 @@ class SSA:
 
     def mustBeNumericArray(self, x:np.ndarray):
         """
-        Checks if x is a numeric vector
+        Check that ``x`` is a numeric numpy vector.
+
+        Raises
+        ------
+        TypeError
+            If ``x`` is not a numeric numpy array.
+        ValueError
+            If ``x`` is not a 1-dimensional array or a row or column vector.
         """
 
         if not isinstance(x, np.ndarray) or not np.issubdtype(x.dtype, np.number):
@@ -116,7 +175,16 @@ class SSA:
     
     def validateL0(self, L0: int):
         """
-        Ensure L0 is a positive integer. If it is larger than half the number of observations, it is reduced to N/2 with a warning
+        Check the number of lags ``L0`` and return it as an int.
+
+        A value larger than half the number of observations is reduced to ``N / 2`` with a warning.
+
+        Raises
+        ------
+        TypeError
+            If ``L0`` is not an integer.
+        ValueError
+            If ``L0`` is below 1.
         """
 
         # Check if L0 is an integer. Numpy integers, such as the best_L0 returned by crossval_L0, are integers too
@@ -139,15 +207,19 @@ class SSA:
                 
     def embedding(self, x: np.ndarray, L0: int):
         """
-        Constructs a Hankel matrix from the input numpy row vector x based on the lag L0.
+        Trajectory (Hankel) matrix of a series.
 
-        Parameters:
-            x (np.ndarray): The input row vector (1, N) from which the Hankel matrix is constructed.
-            L0 (int): The embedding dimension that determines the structure of the Hankel matrix.
+        Parameters
+        ----------
+        x : numpy.ndarray
+            The series, a (1, N) row vector.
+        L0 : int
+            Number of lags.
 
-        Returns:
-            np.ndarray: The resulting Hankel matrix of size (L0 + 1) x (N - L0), where
-                        each column represents an overlapping segment of the input array.
+        Returns
+        -------
+        numpy.ndarray
+            The ``(L0 + 1) x (N - L0)`` matrix whose columns are the overlapping windows of ``x``.
         """
 
         N = x.shape[1]  # Get length from the second dimension
@@ -159,17 +231,19 @@ class SSA:
     
     def reconstruction(self, r0):
         """
-        RECONSTRUCTION Reconstructs the signal using a subset of singular values.
-        y = reconstruction(self, r0) reconstructs the signal from its trajectory matrix
-        singular value decomposition (SVD). The reconstruction is based on selected singular values.
-        
-        Input:
-        - r0: Specifies which singular values to use for the reconstruction.
-        If r0 is a scalar, the first r0 singular values are used.
-        If r0 is a vector (e.g., [0 1 4]), the singular values at the corresponding positions are used (e.g., the first, second, and fifth).
+        Reconstruct the signal from a subset of eigen-triples.
 
-        Output:
-        - y: A vector containing the recontructed signal
+        Parameters
+        ----------
+        r0 : int or array_like of int
+            Eigen-triples to use. An integer is the number of leading eigen-triples; an array holds their 0-based
+            indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
+            count.
+
+        Returns
+        -------
+        numpy.ndarray
+            The reconstructed series, a (1, N) row vector, with the mean added back.
         """
         r = self.validateR0(r0)
         Sr = np.diag(self.S)
@@ -181,14 +255,24 @@ class SSA:
     
     def validateR0(self, r0,):
         """
-        Ensures r0 is a valid scalar or array of non-negative integers.
-        A scalar r0 is the number of leading eigen-triples to use; an array (or list) r0
-        contains the 0-based indices of the eigen-triples to use. An array with a single
-        element is therefore an index, not a count (np.array([4]) selects the 5th eigen-triple).
-        Returns:
-            r : a (1, k) NumPy array of 0-based indices
-        Raises:
-            ValueError if input is invalid
+        Check ``r0`` and turn it into 0-based eigen-triple indices.
+
+        Parameters
+        ----------
+        r0 : int or array_like of int
+            Eigen-triples to use. An integer is the number of leading eigen-triples; an array holds their 0-based
+            indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
+            count.
+
+        Returns
+        -------
+        numpy.ndarray
+            A (1, k) array of 0-based indices.
+
+        Raises
+        ------
+        ValueError
+            If ``r0`` is empty, not integer, negative, or selects more than the first ``L`` eigen-triples.
         """
         if r0 is None:
             raise ValueError("r0 must be a non-empty array or scalar")
@@ -219,7 +303,22 @@ class SSA:
         return r0_arr.astype(int).reshape(1, -1)
         
     def checkMaxSingularValues(self, r0=None):
+        """
+        Check that ``r0`` uses at most ``L`` eigen-triples.
 
+        The recursive forecast needs the last unit vector to lie outside the space spanned by the selected
+        eigenvectors, which fails when all ``L + 1`` are selected.
+
+        Returns
+        -------
+        list
+            ``[True, L]``: the check passed, and the largest number of eigen-triples allowed.
+
+        Raises
+        ------
+        ValueError
+            If the largest value in ``r0`` is above ``L``.
+        """
         max_singular_values = self.L
         ft = False
         if r0 is None:
@@ -238,16 +337,24 @@ class SSA:
 
     def grouping(self, G: np.ndarray, display = "on"):
         """
-        GROUPING groups the eigentriples according to groups in G.
-        y = grouping(self, G, display) groups eigen-triples according to G
-        where G is an array of numbers (e.g. G = np.array([1, 1, 2, 2, 3, 0, 0, 0])).
-        Singular values with the same number in array G are
-        collected in the same group. Values with a 0 are ignored.
-        (e.g. if G = np.array([1, 1, 2, 0, 0, 0, 0, 0]) the first
-        two eigen-triples are summed together and the third is
-        considered in a separate group).
-        The components are those of the series after subtracting its mean (self.mX):
-        if every eigen-triple belongs to a group, y.sum(axis=0) + self.mX is the original series.
+        Group eigen-triples into components.
+
+        Eigen-triples with the same number in ``G`` are summed into one component; those with 0 are left out. For
+        example ``G = np.array([1, 1, 2, 0, 0, 0, 0, 0])`` sums the first two eigen-triples into component 1 and puts
+        the third in component 2.
+
+        Parameters
+        ----------
+        G : numpy.ndarray
+            Group number of each of the ``L + 1`` eigen-triples. The numbers must run from 1 without gaps.
+        display : {"on", "off"}, default "on"
+            "on" plots the components (needs matplotlib).
+
+        Returns
+        -------
+        numpy.ndarray
+            One row per group. The components are those of the centred series: if every eigen-triple belongs to a
+            group, ``y.sum(axis=0) + mX`` is the original series.
         """
         G = self.validateG0(G)
         m = int(np.max(G))
@@ -279,14 +386,22 @@ class SSA:
 
     def bootstrap(self, r, m: int):
         """
-        BOOTSTRAP bootstraps m times SSA residuals
-        bootstrap(self, r, m) given a time series x and the number of eigen-triples (r) used for reconstructing the signal z generates m copies of x sampling on residuals computed by the linear regression of z on x using ordinary least squares (OLS)
-        Input:
-        r      - Number of eigentriples used for reconstructing the signal z.
-        m      - Number of bootstrap samples to generate.
+        Bootstrap copies of the series from the residuals of the reconstructed signal.
 
-        Output:
-        Rz     - A matrix of size (m, length(z)), where each row is a bootstrap sample of the reconstructed signal.
+        The series is regressed on the signal reconstructed from ``r`` eigen-triples with ordinary least squares, and
+        the residuals are resampled with replacement and added to the signal.
+
+        Parameters
+        ----------
+        r : int or array_like of int
+            Eigen-triples used to reconstruct the signal, as ``r0`` in [`reconstruction`][insurance_python.SSA.reconstruction].
+        m : int
+            Number of bootstrap copies.
+
+        Returns
+        -------
+        numpy.ndarray
+            An (m, N) array, one bootstrap copy per row.
         """
         z = self.reconstruction(r)
         z_len = np.max(z.shape)
@@ -305,33 +420,36 @@ class SSA:
 
     def forecast(self, r0, M, num_samp=100, display="off"):
         """
-        FORECAST forecasts the signal according to basic SSA.
-        xM, xCi, xSamp = forecast(self, r, M) forecasts the signal extracted from
-        the original series x using the recursive algorithm, M
-        times ahead.
+        Forecast the signal with the recursive SSA algorithm.
 
-        Input:
-        r0        - A scalar or array specifying which singular values to
-                    use for the signal reconstruction. If r0 is a scalar, the method
-                    uses the first r0 singular values. If r0 is an array,
-                    it uses the singular values corresponding to the
-                    indices listed in r0 (e.g., r0 = [0, 1, 4] uses the
-                    1st, 2nd, and 5th singular values).
-        M         - The number of periods to forecast ahead, a non-negative integer. With M = 0 there is
-                    no forecast: xM is the reconstructed signal and xCi and xSamp have no columns.
-        num_samp  - (Optional) The number of bootstrap samples to generate
-                    for uncertainty estimation. Default is 100.
+        Parameters
+        ----------
+        r0 : int or array_like of int
+            Eigen-triples to use. An integer is the number of leading eigen-triples; an array holds their 0-based
+            indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
+            count.
+        M : int
+            Number of periods to forecast. With ``M = 0`` there is no forecast: ``xM`` is the reconstructed signal and
+            ``xCi`` and ``xSamp`` have no columns.
+        num_samp : int or None, default 100
+            Number of bootstrap samples for the confidence intervals. None skips the bootstrap.
+        display : ('on', 'off'), default "off"
+            "on" plots the history, the bootstrap forecasts and the 95% interval (needs matplotlib).
 
-        Output:
-        xM        - A vector containing the original time series data
-                    followed by the forecasted values for the next M periods.
-        xCi       - A matrix containing the confidence intervals for the
-                    forecasted values, calculated from bootstrap samples.
-                    The intervals are determined using the 97.5th and 2.5th
-                    percentiles.
-        xSamp     - A matrix containing forecast values derived from bootstrap
-                    samples to assess forecast uncertainty. Each row represents a
-                    different bootstrap sample forecast.
+        Returns
+        -------
+        xM : numpy.ndarray
+            A (1, N + M) row vector: the reconstructed signal followed by the M forecasts.
+        xCi : numpy.ndarray or None
+            A (2, M) array with the 97.5th and 2.5th percentiles of the bootstrap forecasts, or None without bootstrap.
+        xSamp : numpy.ndarray or None
+            A (num_samp, M) array with the forecast of each bootstrap sample, or None without bootstrap.
+
+        Raises
+        ------
+        ValueError
+            If ``M`` is not a non-negative integer, ``r0`` is not valid, or the selected eigen-triples make the
+            forecast unstable.
         """
 
         if isinstance(M, bool) or not isinstance(M, (int, np.integer)) or M < 0:
@@ -398,18 +516,26 @@ class SSA:
 
     def forecastRecursive(self, y, P, M):
         """
-        FORECASTRECURSIVE recursively forecasts y, M periods ahead.
-        yNew = forecastRecursive(y, P, M) applies a recursive
-        algorithm to project y on the r-space defined by the basis
-        vectors in P, M periods ahead.
+        Forecast a series ``M`` periods ahead with the linear recurrent formula.
 
-        Input:
-        y      - A vector representing the time series data to be forecasted.
-        P      - A matrix of basis vectors defining the r-space for projection.
-        M      - The number of periods to forecast ahead.
+        Parameters
+        ----------
+        y : numpy.ndarray
+            The series, a (1, n) row vector.
+        P : numpy.ndarray
+            Basis vectors (the selected eigenvectors) of the signal space, one per column.
+        M : int
+            Number of periods to forecast.
 
-        Output:
-        yNew   - A vector containing the original time series data followed by the forecasted values for the next M periods.
+        Returns
+        -------
+        numpy.ndarray
+            A (1, n + M) row vector: the projection of ``y`` on the signal space followed by the M forecasts.
+
+        Raises
+        ------
+        ValueError
+            If the selected eigenvectors (almost) contain the last unit vector, which makes the recursion unstable.
         """
         L1 = P[:-1, :].shape[0]
         y_len = y.shape[1]
@@ -437,19 +563,21 @@ class SSA:
 
     def plotSingularValues(self, num_values=None, display='double'):
         """
-        PLOTSINGULARVALUES Plots ordered singular values and their contributions.
-        plotSingularValues(self) creates two plots:
-        1. A scree plot of the first numValues singular values.
-        2. A bar plot of the relative cumulative contribution of each singular value
-        to the overall signal variance.
+        Plot the singular values and their cumulative share of the variance.
 
-        Inputs:
-            num_values - The number of singular values to plot (default is self.L).
-            display - (optional) A string that specifies the type of plot:
-                    'double' (default) for both singular values and contributions,
-                    'cm' for only contributions,
-                    'scree' for only singular values,
-                    'none' for no plot.
+        Needs matplotlib.
+
+        Parameters
+        ----------
+        num_values : int, optional
+            Number of singular values to plot. The default is ``min(L, 30)``.
+        display : {"double", "scree", "cm"}, default "double"
+            "scree" plots the singular values, "cm" their cumulative share of the variance, and "double" both.
+
+        Raises
+        ------
+        ValueError
+            If ``display`` is not one of the options, or ``num_values`` is above ``L``.
         """
 
         if num_values is None:
@@ -497,12 +625,21 @@ class SSA:
 
     def wcorrelation(self, G, display='on'):
         """
-        WCORRELATION returns the w-correlation matrix of two series.
-        C = wcorrelation(self,G, display) returns a symmetric matrix C of
-        weighted correlation coefficients calculated from an input
-        nvar-by-nobs matrix Y where columns are observations and
-        rows are variables, and an input 1-by-nobs vector w of
-        weights for the observations.
+        Weighted correlation (w-correlation) matrix of grouped components.
+
+        Small w-correlations mean that the components are well separated.
+
+        Parameters
+        ----------
+        G : numpy.ndarray
+            Group number of each eigen-triple, as in [`grouping`][insurance_python.SSA.grouping].
+        display : {"on", "off"}, default "on"
+            "on" draws a heat map of the absolute values (needs seaborn).
+
+        Returns
+        -------
+        numpy.ndarray
+            The symmetric matrix of w-correlations between the groups.
         """
 
         # Validate G0
@@ -538,12 +675,14 @@ class SSA:
 
     def scatterplotsEigenvectors(self, G):
         """
-        Scatter-plots of the paired singular vectors according to groups in G.
-        Produces plots of paired eigenvectors to show the periodicity of the corresponding component.
+        Plot pairs of eigenvectors to show the periodicity of their component.
 
-        Parameters:
-        self: An SSA class object
-        G: A list or NumPy array of group labels for the eigenvectors
+        One plot is drawn for each group of ``G`` with exactly two eigen-triples. Needs matplotlib.
+
+        Parameters
+        ----------
+        G : numpy.ndarray
+            Group number of each eigen-triple, as in [`grouping`][insurance_python.SSA.grouping].
         """
         self.validateG0(G)
         
@@ -571,10 +710,26 @@ class SSA:
 
     def crossval_r0(self, qInSample=0.9, numTest=100, display="on"):
         """
-        CROSSVAL_R0 does the cross-validation eigen-triples number r0
-        best_r0 = crossval_r0(self, qInSample, numTest, display) takes as optional inputs p the proportion of sample used for cross-validation (in-sample) and the number of trials (numTest) and
-        gives the number of eigen-triples which minimizes the total rmse (in-sample + out-of-sample).
-        [best_r0, best_rmse] = crossval_r0(self, qInSample, numTest, display) provides also the root mean square error of best_r0.
+        Choose the number of eigen-triples by cross-validation.
+
+        The series is split into an in-sample and an out-of-sample part. For each tested number of eigen-triples the
+        in-sample reconstruction error and the out-of-sample forecast error are combined into a weighted total RMSE.
+
+        Parameters
+        ----------
+        qInSample : float, default 0.9
+            Share of the observations in the in-sample part, strictly between 0 and 1.
+        numTest : int, default 100
+            Number of values tested, spread evenly between 2 and ``L``.
+        display : {"on", "off"}, default "on"
+            "on" plots the errors (needs matplotlib).
+
+        Returns
+        -------
+        best_r0 : int
+            Number of eigen-triples with the lowest total RMSE.
+        best_rmse : numpy.ndarray
+            Its total RMSE.
         """
 
         numInSamp = self.validateQInSample(qInSample)
@@ -627,10 +782,30 @@ class SSA:
 
     def crossval_L0(self, r0, qInSample = 0.9, numTest = 100, display= "on"):
         """
-        CROSSVAL_L0 does the cross-validation of number of lags L0
-        best_L0 = crossval_L0(self, r0, qInSample, numTest, display) given the number of eigen-triples r0, tests the best number of lags L0. 
-        It takes as optional inputs qInSample, the proportion of sample for cross-validation (in-sample) and the number of  trials (numTest). best_L0 is the number of lags which minimizes the total rmse (in-sample + out-of-sample).
-        [best_L0, best_rmse] = crossval_L0(self, qInSample, numTest, display) provides also the root mean square error of best_L0.
+        Choose the number of lags by cross-validation.
+
+        As [`crossval_r0`][insurance_python.SSA.crossval_r0], but the eigen-triples are fixed and the number of lags
+        varies.
+
+        Parameters
+        ----------
+        r0 : int or array_like of int
+            Eigen-triples to use. An integer is the number of leading eigen-triples; an array holds their 0-based
+            indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
+            count.
+        qInSample : float, default 0.9
+            Share of the observations in the in-sample part, strictly between 0 and 1.
+        numTest : int, default 100
+            Number of values tested, spread evenly between ``max(r0) + 1`` and half the in-sample length.
+        display : {"on", "off"}, default "on"
+            "on" plots the errors (needs matplotlib).
+
+        Returns
+        -------
+        best_L0 : int
+            Number of lags with the lowest total RMSE.
+        best_rmse : numpy.ndarray
+            Its total RMSE.
         """
 
         r0 = self.validateR0(r0)
@@ -690,18 +865,28 @@ class SSA:
 
     def backtest(self, r0, qInSample):
         """
-        Performs SSA forecast backtesting. The series is split into an in-sample and an out-of-sample part
-        for each proportion in qInSample, and the SSA forecast of the in-sample part is compared to the out-of-sample data.
+        Backtest the SSA forecast.
 
-        Parameters:
-            r0           : number of eigen-triples (scalar) or array of 0-based eigen-triple indices
-            qInSample    : list/array of proportions (between 0 and 1) for in-sample size
+        For each share in ``qInSample`` the series is split into an in-sample and an out-of-sample part, and the
+        forecast of the in-sample part is compared with the out-of-sample data.
 
-        Returns:
-            testRMSE     : array of RMSEs, shape (len(qInSample), 2). Column 0 is SSA; column 1 is reserved for a
-                           residual-correction model (e.g. SARIMA) that is not implemented yet and is filled with zeros.
-            xF           : forecasts for the smallest in-sample proportion, shape (max out-sample length, 2).
-                           Column 0 is SSA; column 1 is reserved as above and filled with zeros.
+        Parameters
+        ----------
+        r0 : int or array_like of int
+            Eigen-triples to use. An integer is the number of leading eigen-triples; an array holds their 0-based
+            indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
+            count.
+        qInSample : float or array_like of float
+            Shares of the observations in the in-sample part, each strictly between 0 and 1.
+
+        Returns
+        -------
+        testRMSE : numpy.ndarray
+            A (len(qInSample), 2) array of RMSEs. Column 0 is SSA; column 1 is reserved for a residual-correction
+            model (such as SARIMA) that is not implemented yet and is filled with zeros.
+        xF : numpy.ndarray
+            The forecasts for the smallest in-sample share, with one row per out-of-sample period. Column 0 is SSA;
+            column 1 is reserved as above.
         """
         # Validate inputs
         r0 = self.validateR0(r0)
@@ -735,9 +920,13 @@ class SSA:
 
     def validateQInSample(self, qInSample):
         """
-        Ensures qInSample is a number strictly between 0 and 1 that leaves at least 2 in-sample observations (the least
-        an SSA model needs) and at least 1 out-of-sample observation. Returns the number of in-sample observations.
-        With qInSample = 1 there used to be no out-of-sample data (a NaN error), and with qInSample = 0 no in-sample data (an IndexError).
+        Check the in-sample share and return the number of in-sample observations.
+
+        Raises
+        ------
+        ValueError
+            If ``qInSample`` is not strictly between 0 and 1, or leaves fewer than 2 in-sample or no out-of-sample
+            observations.
         """
         if isinstance(qInSample, bool) or not isinstance(qInSample, (int, float, np.integer, np.floating)) or not 0 < qInSample < 1:
             raise ValueError(f"qInSample must be a number strictly between 0 and 1. Got {qInSample!r}")
@@ -748,7 +937,14 @@ class SSA:
         return numInSamp
 
     def validateNumVal(self, numVal):
+        """
+        Check that the number of singular values to plot is a scalar no larger than ``L``.
 
+        Raises
+        ------
+        ValueError
+            If ``numVal`` is not a scalar or is above ``L``.
+        """
         if not np.isscalar(numVal):
             raise ValueError("numVal must be a scalar")
 
@@ -760,7 +956,15 @@ class SSA:
         return numVal
 
     def validateG0(self, G0):
-        # Check if empty
+        """
+        Check a grouping array ``G0`` and return it.
+
+        Raises
+        ------
+        ValueError
+            If ``G0`` is empty, negative, has gaps, does not have ``L + 1`` elements, or assigns eigen-triples that do
+            not exist to a group.
+        """
         if G0 is None:
             raise ValueError("G0 must be a non-empty, positive, numeric array or number")
         
@@ -783,13 +987,19 @@ class SSA:
 
     def mustBePositive(self, value):
         """
-        Checks if the input is a positive integer or if all elements in a list/array are positive numbers.
+        Check that an integer, or every element of an array, is non-negative.
 
-        Parameters:
-        value (int or list/tuple): A single integer or a list/tuple of numbers.
+        Returns
+        -------
+        bool
+            True if the check passes; False for a negative integer.
 
-        Returns:
-        bool: True if the integer is positive or all numbers in the list/tuple are positive, False otherwise.
+        Raises
+        ------
+        ValueError
+            If an array has negative elements.
+        TypeError
+            If ``value`` is not an integer or a numpy array.
         """
         if isinstance(value, int):
             return value >= 0
@@ -803,7 +1013,12 @@ class SSA:
 
     def noGaps(self, G0):
         """
-        Check if the array G0 has any gaps in the elements.
+        Check that the group numbers in ``G0`` run from 1 to their maximum without gaps.
+
+        Raises
+        ------
+        ValueError
+            If a number between 1 and ``max(G0)`` is missing.
         """
         maxValue = np.max(G0)
         requiredNumbers = np.array(range(1,maxValue+1))
@@ -814,15 +1029,17 @@ class SSA:
 
     def hankelization(self, Y):
         """
-        Hankelization of matrix Y.
-        Computes the averages of the anti-diagonals of matrix Y and 
-        stores the results in a 1D array.
-        
-        Parameters:
-            Y (np.ndarray): Input 2D Hankel matrix.
+        Diagonal averaging of a matrix into a series.
 
-        Returns:
-            np.ndarray: Row vector containing the averaged anti-diagonals (Reconstructed time series)
+        Parameters
+        ----------
+        Y : numpy.ndarray
+            A 2-dimensional matrix, such as a (reconstructed) trajectory matrix.
+
+        Returns
+        -------
+        numpy.ndarray
+            A (1, n + m - 1) row vector with the averages of the anti-diagonals of ``Y``.
         """
 
         n, m = Y.shape
@@ -853,7 +1070,9 @@ class SSA:
 
 
 class ssaBasic(SSA):
-    """Previous name of SSA. It still works but warns; it will be removed in a future release."""
+    """
+    Deprecated name of [`SSA`][insurance_python.SSA]. Use SSA instead.
+    """
 
     def __init__(self, *args, **kwargs):
         warnings.warn(

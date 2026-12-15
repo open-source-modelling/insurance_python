@@ -9,50 +9,53 @@ __all__ = ["simulate_black_scholes"]
 
 def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: float, rng=None) -> pd.DataFrame:
     """
-    Simulate a single path for stock prices using the Black-Scholes model with vectorized operations.
-    
-    Args:
-        S0 (float): Initial value of the underlying asset.
-        mu (float): Drift rate of the underlying asset.
-        sigma (float): Standard deviation of the underlying asset's return.
-        T (float): Maximum modeling time.
-        dt (float): Length of each subinterval. T must be a multiple of dt.
-        rng (None, int or numpy.random.Generator): None, an integer seed or a numpy.random.Generator. An integer or a Generator gives reproducible results without changing NumPy's global random state; None (the default) uses NumPy's global random state, so np.random.seed still works.
-        
-    Returns:
-        pd.DataFrame: DataFrame with time as the index and a single column for the simulated stock price.
+    Simulate a path of a stock price with the Black-Scholes model.
 
-    Example:
-        Model the price of a stock which is worth today 100. The market has a future annualized risk-free rate of 5% and an annualized volatility of 30%. The user is interested in a price projection for the next 10 years in increments of 6 months (0.5 years).
-        import pandas as pd
-        import numpy as np
-        simulate_black_scholes(100, 0.05, 0.3, 10, 0.5)
-        Output:
-                Simulation
-            0.0         100.000000
-            0.5         129.988711
-            1.0         164.336273
-            1.5         123.987617
-            2.0         170.535179
-            2.5         165.820812
-            3.0         168.108448
-            3.5         155.481838
-            4.0         125.441538
-            4.5          96.216396
-            5.0          99.090337
-            5.5         149.457225
-            6.0         183.199463
-            6.5         183.598311
-            7.0         130.795698
-            7.5         126.942983
-            8.0         152.856431
-            8.5         184.111451
-            9.0         140.536182
-            9.5         120.704683
-            10.0        157.433053     
+    The price follows the geometric Brownian motion ``dS = mu * S * dt + sigma * S * dW`` and is simulated exactly.
 
-    Reference:
-    For more information, see: https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_model 
+    Parameters
+    ----------
+    S0 : float
+        Price today.
+    mu : float
+        Drift rate, for example the risk-free rate under the risk-neutral measure.
+    sigma : float
+        Volatility of the returns.
+    T : float
+        End of the simulation, in years. It must be positive.
+    dt : float
+        Time step, in years. ``T`` must be a multiple of ``dt``.
+    rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
+        Source of random numbers. An integer seed or a Generator gives reproducible results without changing
+        NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
+        still makes results reproducible.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One column, ``"Simulation"``, indexed by time from 0 to ``T`` in steps of ``dt``.
+
+    Raises
+    ------
+    ValueError
+        If ``T`` or ``dt`` is not positive, or ``T`` is not a multiple of ``dt``.
+
+    References
+    ----------
+    https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_model
+
+    Examples
+    --------
+    A stock worth 100 today, drift 5% and volatility 30%, simulated for 2 years in half-year steps:
+
+    >>> from insurance_python import simulate_black_scholes
+    >>> simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=1)
+         Simulation
+    0.0  100.000000
+    0.5  107.875703
+    1.0  128.736952
+    1.5  138.430374
+    2.0  105.259222
     """
     rng = as_generator(rng)
     if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
