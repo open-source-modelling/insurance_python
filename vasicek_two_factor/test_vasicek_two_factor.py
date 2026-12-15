@@ -8,7 +8,7 @@ from Pricing import ZeroCouponBond
 @pytest.mark.parametrize("dt", [0.1, 0.01])
 def test_wiener_increment_variance_is_dt(dt):
     np.random.seed(0)
-    W = BrownianMotion().generate_weiner_process(T=2000*dt, dt=dt)
+    W = BrownianMotion().generate_wiener_process(T=2000*dt, dt=dt)
     assert np.var(np.diff(W)) == pytest.approx(dt, rel=0.1)
 
 # Same for both paths of the two-dimensional process, which should also have correlation rho
@@ -16,33 +16,24 @@ def test_correlated_wiener_increments():
     np.random.seed(0)
     dt = 0.01
     rho = 0.4
-    W_1, W_2 = BrownianMotion().generate_weiner_process(T=20000*dt, dt=dt, rho=rho)
+    W_1, W_2 = BrownianMotion().generate_wiener_process(T=20000*dt, dt=dt, rho=rho)
     dW_1, dW_2 = np.diff(W_1), np.diff(W_2)
     assert np.var(dW_1) == pytest.approx(dt, rel=0.05)
     assert np.var(dW_2) == pytest.approx(dt, rel=0.05)
     assert np.corrcoef(dW_1, dW_2)[0, 1] == pytest.approx(rho, abs=0.03)
 
-# The example in the comments of generate_weiner_process used to call it with x0 as the first argument,
+# The example in the comments of generate_wiener_process used to call it with x0 as the first argument,
 # which is T, and showed paths one point short of the time grid 0, 0.5, ..., 3
-def test_generate_weiner_process_documented_example():
+def test_generate_wiener_process_documented_example():
     np.random.seed(0)
-    W_1, W_2 = BrownianMotion(0).generate_weiner_process(3, 0.5, 0.4)
+    W_1, W_2 = BrownianMotion(0).generate_wiener_process(3, 0.5, 0.4)
     assert np.allclose(W_1, [0., 1.24737338, 1.93944564, 3.26000856, 3.93182252, 3.85883577, 3.96068996])
     assert np.allclose(W_2, [0., 0.75828086, 2.48737454, 2.38225126, 2.55288616, 2.7897897, 3.77300833])
-
-# Each path starts at x0, with T/dt + 1 points
-@pytest.mark.parametrize("rho", [None, 0.4])
-def test_wiener_paths_start_at_x0(rho):
-    W = BrownianMotion(2.5).generate_weiner_process(3, 0.5, rho)
-    paths = [W] if rho is None else W
-    for path in paths:
-        assert path.shape == (7,)
-        assert path[0] == 2.5
 
 # rho = 0 means two uncorrelated Brownian motions, not a one-dimensional one
 def test_zero_correlation_gives_two_paths():
     np.random.seed(0)
-    W = BrownianMotion().generate_weiner_process(T=1, dt=0.01, rho=0.0)
+    W = BrownianMotion().generate_wiener_process(T=1, dt=0.01, rho=0.0)
     assert len(W) == 2
     out = BrownianMotion().simulate_Vasicek_Two_Factor(rho=0.0)
     assert out.shape[1] == 2
@@ -67,7 +58,7 @@ def test_invalid_rho_raises(rho):
         BrownianMotion().simulate_Vasicek_Two_Factor(rho=rho, T=1, dt=0.1)
     if rho is not None: # None is valid here: it asks for one Brownian motion
         with pytest.raises(ValueError, match="between -1 and 1"):
-            BrownianMotion().generate_weiner_process(1, 0.1, rho)
+            BrownianMotion().generate_wiener_process(1, 0.1, rho)
 
 # rho = -1 and 1 are valid: the two Brownian motions are perfectly correlated
 @pytest.mark.parametrize("rho", [-1, 1])
@@ -137,3 +128,46 @@ def test_deterministic_path_matches_exact_solution():
     inflation = b[1] + (r0[1] - b[1]) * np.exp(-a[1] * t)
     assert np.allclose(out["Real Interest Rate"].values, real)
     assert np.allclose(out["Nominal Interest Rate"].values, real + inflation)
+
+# dt = 0 used to raise a bare ZeroDivisionError
+@pytest.mark.parametrize("dt", [0, -0.1, np.nan])
+def test_non_positive_dt_raises(dt):
+    with pytest.raises(ValueError, match="dt must be positive"):
+        BrownianMotion().simulate_Vasicek_Two_Factor(T=1, dt=dt)
+    with pytest.raises(ValueError, match="dt must be positive"):
+        BrownianMotion().generate_wiener_process(1, dt)
+    with pytest.raises(ValueError, match="dt must be positive"):
+        ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.0, 0.0], 0.5, 1, dt, 1)
+
+# A negative speed of reversion or volatility used to be accepted without an error
+@pytest.mark.parametrize("argument", ["a", "sigma"])
+@pytest.mark.parametrize("value", [[-1.0, 1.0], [1.0, np.nan]])
+def test_negative_a_or_sigma_raises(argument, value):
+    with pytest.raises(ValueError, match=f"{argument} must be non-negative"):
+        BrownianMotion().simulate_Vasicek_Two_Factor(**{argument: value}, T=1, dt=0.1)
+
+# A zero speed of reversion is a valid limit (a Brownian motion with no pull towards b)
+def test_zero_a_is_valid():
+    out = BrownianMotion().simulate_Vasicek_Two_Factor(a=[0.0, 0.0], T=1, dt=0.1)
+    assert np.isfinite(out.values).all()
+
+# A negative maturity used to return a price, from a path sliced from the end
+@pytest.mark.parametrize("maturity", [0, -1, np.nan])
+def test_non_positive_maturity_raises(maturity):
+    with pytest.raises(ValueError, match="maturity of the bond must be positive"):
+        ZeroCouponBond(maturity)
+
+# The method used to be called generate_weiner_process; the old name still works
+def test_old_method_name_still_works():
+    assert BrownianMotion.generate_weiner_process is BrownianMotion.generate_wiener_process
+    np.random.seed(0)
+    old = BrownianMotion().generate_weiner_process(1, 0.1, 0.4)
+    np.random.seed(0)
+    new = BrownianMotion().generate_wiener_process(1, 0.1, 0.4)
+    assert np.array_equal(old[0], new[0]) and np.array_equal(old[1], new[1])
+
+# The paths start at x0, also for x0 different from 0
+def test_paths_start_at_x0():
+    W = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1)
+    W_1, W_2 = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1, 0.4)
+    assert len(W) == 11 and W[0] == 0.7 and W_1[0] == 0.7 and W_2[0] == 0.7
