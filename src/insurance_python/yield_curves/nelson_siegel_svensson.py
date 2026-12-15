@@ -1,9 +1,15 @@
+"""Nelson-Siegel-Svensson model of the yield curve."""
+
 import numpy as np
 from scipy.optimize import minimize
 
-def NelsonSiegelSvensson(T, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float):
+from .._deprecation import deprecated_alias
+
+__all__ = ["nss_curve", "nss_loss", "nss_fit"]
+
+def nss_curve(T, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float):
     """
-    NelsonSiegelSvensson calculates the interpolated/extrapolated curve at points in the array "T" using the Nelson-Siegel-Svensson algorithm,
+    nss_curve calculates the interpolated/extrapolated curve at points in the array "T" using the Nelson-Siegel-Svensson algorithm,
     parameterized with parameters beta0, beta1, beta2, beta3, lambda0, lambda1. It returns a numpy ndarray of points.
     
     Arguments:
@@ -35,9 +41,9 @@ def NelsonSiegelSvensson(T, beta0: float, beta1: float, beta2: float, beta3: flo
 
     return beta0 + beta1*alpha1 + beta2*alpha2 + beta3*alpha3
 
-def NSSGoodFit(params: list, TimeVec, YieldVec):
+def nss_loss(params: list, TimeVec, YieldVec):
     """
-    NSSGoodFit calculates the residuals between the yield predicted by the NSS algorithm with the specified parameterization and the market observed ones.
+    nss_loss calculates the residuals between the yield predicted by the NSS algorithm with the specified parameterization and the market observed ones.
     
     Arguments:
         params: 6 x 1 tuple containing the 6 parameters of the NSS algorithm. The sequence of parameters needs to be (beta0, ..., beta3, lambda0, lambda1).
@@ -50,11 +56,11 @@ def NSSGoodFit(params: list, TimeVec, YieldVec):
     Implemented by Gregor Fabjan from Qnity Consultants on  11/07/2023
     """
 
-    return np.sum((NelsonSiegelSvensson(TimeVec, params[0], params[1], params[2], params[3], params[4], params[5])-YieldVec)**2)
+    return np.sum((nss_curve(TimeVec, params[0], params[1], params[2], params[3], params[4], params[5])-YieldVec)**2)
 
-def NSSMinimize(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, TimeVec, YieldVec) -> list:
+def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, TimeVec, YieldVec) -> list:
     """
-    NSSMinimize uses the built-in minimize function from the Python's scipy package. The function sets up the parameters and the function NSSGoodFit as to make it
+    nss_fit uses the built-in minimize function from the Python's scipy package. The function sets up the parameters and the function nss_loss as to make it
     compatible with the way minimize requires its arguments. The shape parameters lambda0 and lambda1 are kept positive. If the optimization does not converge, a RuntimeError is raised.
     
     Arguments:
@@ -78,8 +84,14 @@ def NSSMinimize(beta0: float, beta1: float, beta2: float, beta3: float, lambda0:
     """
 
     bounds = [(None, None)] * 4 + [(1e-6, None)] * 2 # the shape parameters lambda0 and lambda1 must be positive
-    opt_sol = minimize(NSSGoodFit, x0=np.array([beta0, beta1, beta2, beta3, lambda0, lambda1]), args = (TimeVec, YieldVec), method="Nelder-Mead", bounds = bounds)
+    opt_sol = minimize(nss_loss, x0=np.array([beta0, beta1, beta2, beta3, lambda0, lambda1]), args = (TimeVec, YieldVec), method="Nelder-Mead", bounds = bounds)
     if (opt_sol.success):
         return opt_sol.x
     else:
         raise RuntimeError("The Nelder-Mead optimization did not converge: " + str(opt_sol.message))
+
+
+# Names used before the package existed. They still work but warn; they will be removed in a future release.
+NelsonSiegelSvensson = deprecated_alias(nss_curve, "NelsonSiegelSvensson")
+NSSGoodFit = deprecated_alias(nss_loss, "NSSGoodFit")
+NSSMinimize = deprecated_alias(nss_fit, "NSSMinimize")

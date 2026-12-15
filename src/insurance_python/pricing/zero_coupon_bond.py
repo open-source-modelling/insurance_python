@@ -1,6 +1,10 @@
+"""Monte Carlo price of a zero-coupon bond under the two-factor Vasicek model."""
+
 import numpy as np
 
-from Vasicek import BrownianMotion
+from ..short_rates.vasicek import simulate_vasicek_two_factor
+
+__all__ = ["ZeroCouponBond"]
 
 class ZeroCouponBond():
 
@@ -51,10 +55,9 @@ class ZeroCouponBond():
         if not np.isclose(steps_to_maturity * dt, self._T):
             raise ValueError("The maturity of the bond must be a multiple of dt")
 
-        brownian_motion = BrownianMotion()
         discount_factors = np.zeros(nScen)
         for i in range(nScen):
-            simulation = brownian_motion.simulate_Vasicek_Two_Factor(r0, a, b, sigma, rho, T, dt)
+            simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt)
             # The bond pays a nominal amount, so it is discounted with the nominal rate up to its maturity
             nominal_rate = simulation['Nominal Interest Rate'].values[:steps_to_maturity + 1]
             time = simulation.index.values[:steps_to_maturity + 1]

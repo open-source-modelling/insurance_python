@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from simulate_black_scholes import simulate_black_scholes
+from insurance_python import simulate_black_scholes
 
 
 # 0.3 / 0.1 = 2.9999999999999996 in floating point, which int() used to truncate to 2 steps

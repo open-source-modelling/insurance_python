@@ -1,5 +1,5 @@
 import numpy as np
-from Vasicek_one_factor import simulate_Vasicek_One_Factor
+from insurance_python import simulate_vasicek_one_factor
 
 # Simulate a long path of the Vasicek process dr = a * (lam - r) dt + sigma dW with known parameters,
 # then estimate the parameters back from the path. The estimates should be close to the true values.
@@ -13,7 +13,7 @@ sigma = 0.5 # instantaneous volatility
 T = 500 # end modelling time
 dt = 0.01 # increments of time
 
-out = simulate_Vasicek_One_Factor(r0, a, lam, sigma, T, dt)
+out = simulate_vasicek_one_factor(r0, a, lam, sigma, T, dt)
 
 Yield = out.values.flatten()
 SampleSize = Yield.size

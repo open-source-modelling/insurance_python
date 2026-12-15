@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "insurance-python"
+dynamic = ["version"]
+description = "Actuarial models in Python: Smith-Wilson, Nelson-Siegel-Svensson, Vasicek, Hull-White, Dothan, Black-Scholes, stationary bootstrap and singular spectrum analysis"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Gregor Fabjan" },
+    { name = "Open-Source Modelling" },
+]
+keywords = ["actuarial", "insurance", "solvency-ii", "yield-curve", "interest-rates", "smith-wilson"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.7",
+    "pandas",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib", "seaborn"]
+dev = ["pytest", "pytest-cov", "ruff", "mypy", "build", "twine"]
+docs = ["mkdocs-material", "mkdocstrings[python]"]
+
+[project.urls]
+Homepage = "https://github.com/open-source-modelling/insurance_python"
+Source = "https://github.com/open-source-modelling/insurance_python"
+Issues = "https://github.com/open-source-modelling/insurance_python/issues"
+
+[tool.hatch.version]
+path = "src/insurance_python/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/insurance_python"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/insurance_python",
+    "tests",
+    "README.md",
+    "LICENSE",
+    "CITATION.cff",
+    "pyproject.toml",
+]

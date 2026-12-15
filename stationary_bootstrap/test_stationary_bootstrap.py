@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from pathlib import Path
-from stationary_bootstrap import stationary_bootstrap
+from insurance_python import stationary_bootstrap
 
 
 # Normal behaviour
@@ -122,14 +122,6 @@ def test_string_number_input_data():
     assert(len(ans)== sample_length)
 
 ## Test calibration
-
-# The calibration code is duplicated in ../stationary_bootstrap_calibration. The copies diverged once
-# (a bug fix was applied to only one of them), so make sure they stay identical.
-def test_calibration_copies_are_identical():
-    here = Path(__file__).resolve().parent
-    this_copy = (here / "stationary_bootstrap_calibrate.py").read_bytes()
-    other_copy = (here.parent / "stationary_bootstrap_calibration" / "stationary_bootstrap_calibrate.py").read_bytes()
-    assert this_copy == other_copy, "stationary_bootstrap_calibrate.py differs between stationary_bootstrap/ and stationary_bootstrap_calibration/"
 
 # A float sample length used to fail with an unrelated NumPy TypeError
 @pytest.mark.parametrize("sample_length", [5.0, 2.5, True, "5", None])

@@ -1,5 +1,9 @@
+"""Black-Scholes model of stock prices."""
+
 import numpy as np
 import pandas as pd
+
+__all__ = ["simulate_black_scholes"]
 
 def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: float) -> pd.DataFrame:
     """
@@ -66,4 +70,3 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     
     # Convert to DataFrame with a single column for the simulated path
     return pd.DataFrame(price_path, index=time, columns=['Simulation'])
-

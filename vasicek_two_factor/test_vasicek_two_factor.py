@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
-from Vasicek import BrownianMotion
-from Pricing import ZeroCouponBond
+from insurance_python import BrownianMotion, ZeroCouponBond, simulate_vasicek_two_factor
 
 
 # Increments of a Brownian motion over a step dt have variance dt
@@ -35,27 +34,27 @@ def test_zero_correlation_gives_two_paths():
     np.random.seed(0)
     W = BrownianMotion().generate_wiener_process(T=1, dt=0.01, rho=0.0)
     assert len(W) == 2
-    out = BrownianMotion().simulate_Vasicek_Two_Factor(rho=0.0)
+    out = simulate_vasicek_two_factor(rho=0.0)
     assert out.shape[1] == 2
 
 # The time index used to have T/dt points with a step slightly larger than dt (0.10019 for T = 52, dt = 0.1)
 def test_time_grid_has_step_dt():
     np.random.seed(0)
-    out = BrownianMotion().simulate_Vasicek_Two_Factor(T=52, dt=0.1)
+    out = simulate_vasicek_two_factor(T=52, dt=0.1)
     assert out.shape == (521, 2)
     assert np.allclose(np.diff(out.index.values), 0.1)
     assert out.index[-1] == pytest.approx(52)
 
 def test_T_not_multiple_of_dt_raises():
     with pytest.raises(ValueError, match="multiple of dt"):
-        BrownianMotion().simulate_Vasicek_Two_Factor(T=10, dt=0.3)
+        simulate_vasicek_two_factor(T=10, dt=0.3)
 
 # A correlation outside [-1, 1] used to give NaN nominal rates (with only a NumPy warning, or none for NaN),
 # and rho = None an unrelated TypeError
 @pytest.mark.parametrize("rho", [1.5, -2, np.nan, None])
 def test_invalid_rho_raises(rho):
     with pytest.raises(ValueError, match="between -1 and 1"):
-        BrownianMotion().simulate_Vasicek_Two_Factor(rho=rho, T=1, dt=0.1)
+        simulate_vasicek_two_factor(rho=rho, T=1, dt=0.1)
     if rho is not None: # None is valid here: it asks for one Brownian motion
         with pytest.raises(ValueError, match="between -1 and 1"):
             BrownianMotion().generate_wiener_process(1, 0.1, rho)
@@ -63,7 +62,7 @@ def test_invalid_rho_raises(rho):
 # rho = -1 and 1 are valid: the two Brownian motions are perfectly correlated
 @pytest.mark.parametrize("rho", [-1, 1])
 def test_perfect_correlation_is_valid(rho):
-    out = BrownianMotion().simulate_Vasicek_Two_Factor(rho=rho, T=1, dt=0.1)
+    out = simulate_vasicek_two_factor(rho=rho, T=1, dt=0.1)
     assert np.isfinite(out.values).all()
 
 # Each parameter list needs one value for the real rate and one for inflation. A third value used to be ignored
@@ -72,7 +71,7 @@ def test_perfect_correlation_is_valid(rho):
 @pytest.mark.parametrize("value", [[0.1], [0.1, 0.1, 0.1]])
 def test_parameter_lists_need_two_elements(argument, value):
     with pytest.raises(ValueError, match=f"{argument} must have 2 elements"):
-        BrownianMotion().simulate_Vasicek_Two_Factor(**{argument: value}, T=1, dt=0.1)
+        simulate_vasicek_two_factor(**{argument: value}, T=1, dt=0.1)
 
 # Without noise and starting at the long-term means, the nominal rate is constant at b[0] + b[1],
 # so the bond price is exp(-(b[0] + b[1]) * maturity). The old code integrated with a step of 1 instead of dt,
@@ -112,7 +111,7 @@ def test_zero_coupon_bond_accepts_numpy_integer_scenarios():
 def test_long_run_moments_with_large_time_step():
     np.random.seed(0)
     a, b, sigma, rho, dt = [0.8, 1.0], [0.01, 0.015], [0.05, 0.04], 0.6, 0.5
-    out = BrownianMotion().simulate_Vasicek_Two_Factor(b, a, b, sigma, rho, 50000, dt)
+    out = simulate_vasicek_two_factor(b, a, b, sigma, rho, 50000, dt)
     real = out["Real Interest Rate"].values
     inflation = out["Nominal Interest Rate"].values - real
     assert np.var(real) == pytest.approx(sigma[0]**2 / (2 * a[0]), rel=0.05)
@@ -122,7 +121,7 @@ def test_long_run_moments_with_large_time_step():
 # Without noise each rate follows b + (r0 - b) * exp(-a * t) exactly at the grid times
 def test_deterministic_path_matches_exact_solution():
     r0, a, b = [0.05, 0.03], [0.8, 1.0], [0.01, 0.015]
-    out = BrownianMotion().simulate_Vasicek_Two_Factor(r0, a, b, [0.0, 0.0], 0.6, 5, 0.5)
+    out = simulate_vasicek_two_factor(r0, a, b, [0.0, 0.0], 0.6, 5, 0.5)
     t = out.index.values
     real = b[0] + (r0[0] - b[0]) * np.exp(-a[0] * t)
     inflation = b[1] + (r0[1] - b[1]) * np.exp(-a[1] * t)
@@ -133,7 +132,7 @@ def test_deterministic_path_matches_exact_solution():
 @pytest.mark.parametrize("dt", [0, -0.1, np.nan])
 def test_non_positive_dt_raises(dt):
     with pytest.raises(ValueError, match="dt must be positive"):
-        BrownianMotion().simulate_Vasicek_Two_Factor(T=1, dt=dt)
+        simulate_vasicek_two_factor(T=1, dt=dt)
     with pytest.raises(ValueError, match="dt must be positive"):
         BrownianMotion().generate_wiener_process(1, dt)
     with pytest.raises(ValueError, match="dt must be positive"):
@@ -144,11 +143,11 @@ def test_non_positive_dt_raises(dt):
 @pytest.mark.parametrize("value", [[-1.0, 1.0], [1.0, np.nan]])
 def test_negative_a_or_sigma_raises(argument, value):
     with pytest.raises(ValueError, match=f"{argument} must be non-negative"):
-        BrownianMotion().simulate_Vasicek_Two_Factor(**{argument: value}, T=1, dt=0.1)
+        simulate_vasicek_two_factor(**{argument: value}, T=1, dt=0.1)
 
 # A zero speed of reversion is a valid limit (a Brownian motion with no pull towards b)
 def test_zero_a_is_valid():
-    out = BrownianMotion().simulate_Vasicek_Two_Factor(a=[0.0, 0.0], T=1, dt=0.1)
+    out = simulate_vasicek_two_factor(a=[0.0, 0.0], T=1, dt=0.1)
     assert np.isfinite(out.values).all()
 
 # A negative maturity used to return a price, from a path sliced from the end

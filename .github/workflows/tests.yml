@@ -36,6 +36,5 @@ jobs:
       - name: Run tests
         run: python -m pytest -v
 
-      - name: Run doctests in bisection_alpha
-        working-directory: bisection_alpha
-        run: python -m pytest --doctest-modules bisection_alpha.py
+      - name: Run doctests of the Smith-Wilson module
+        run: python -m pytest --doctest-modules src/insurance_python/yield_curves/smith_wilson.py

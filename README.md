@@ -66,9 +66,21 @@
 
 ## Getting started
 
-Each algorithm is in its own folder, with a README that explains the method and shows an example. The examples import the code from the same folder, so run them from inside that folder, for example `cd smith_wilson` followed by `python main.py`.
+The models are an installable Python package, `insurance_python`, in the [src/insurance_python](src/insurance_python) folder. Install it from the root of the repository with `pip install -e ".[plot]"` (the `plot` extra adds matplotlib and seaborn, which only the plotting functions of singular spectrum analysis need), then import it:
 
-The required packages are listed in [requirements.txt](requirements.txt) and can be installed with `pip install -r requirements.txt`. To run the tests, install the development requirements with `pip install -r requirements-dev.txt` (this includes `pytest`) and run `pytest` from the root of the repository.
+```python
+import numpy as np
+from insurance_python import sw_calibrate, sw_extrapolate
+
+maturities = np.array([1, 2, 3, 5, 10])
+rates = np.array([0.01, 0.012, 0.015, 0.018, 0.021])
+b = sw_calibrate(rates, maturities, ufr=0.036, alpha=0.15)
+curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
+```
+
+Each algorithm still has its own folder, with a README that explains the method and an example script, for example `python smith_wilson/main.py`. The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`); the old names still work but give a `DeprecationWarning`.
+
+To run the tests, install the development requirements with `pip install -r requirements-dev.txt` (this installs the package in editable mode with `pytest`) and run `pytest` from the root of the repository.
 
 <b> New suggestions for algorithms are welcome. </b>
 

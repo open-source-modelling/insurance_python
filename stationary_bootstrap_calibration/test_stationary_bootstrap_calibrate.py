@@ -1,7 +1,10 @@
 ## Test calibration
 import numpy as np
 import pytest
-from stationary_bootstrap_calibrate import OptimalLength, lam, mlag
+import importlib
+
+from insurance_python import optimal_block_length
+from insurance_python.resampling.bootstrap import lam, mlag
 
 
 #Test lam output type
@@ -88,16 +91,16 @@ def test_mlag_single_lag():
     out_hardcoded = np.array([[0.],[1.],[2.]])
     assert np.array_equal(out, out_hardcoded)
 
-# Test OptimalLength on the example from the docstring
+# Test optimal_block_length on the example from the docstring
 def test_optimal_length_docstring_example():
     data = np.array([0.4, 0.2, 0.1, 0.4, 0.3, 0.1, 0.3, 0.4, 0.2, 0.5, 0.1, 0.2])
-    assert OptimalLength(data) == pytest.approx(4.0)
+    assert optimal_block_length(data) == pytest.approx(4.0)
 
 # The optimal block length is capped at ceil(min(3*sqrt(n), n/3))
 def test_optimal_length_bounded():
     data = np.array([1, 0.2, 17, 0.4, 0.3, 2, 0.3, 12, 0.2, 11, 0.1, 0.4])
     n = data.shape[0]
-    out = OptimalLength(data)
+    out = optimal_block_length(data)
     assert 0 < out <= np.ceil(min(3*np.sqrt(n), n/3))
 
 # Below 12 elements the autocorrelations of the first step use fewer than 3 observations. n = 8 to 10 used to give
@@ -105,7 +108,7 @@ def test_optimal_length_bounded():
 @pytest.mark.parametrize("n", [5, 9, 10, 11])
 def test_short_series_raise(n):
     with pytest.raises(ValueError, match="at least 12"):
-        OptimalLength(np.random.default_rng(0).normal(size=n))
+        optimal_block_length(np.random.default_rng(0).normal(size=n))
 
 def ar1(phi, n, seed):
     rng = np.random.default_rng(seed)
@@ -123,7 +126,7 @@ def ar1(phi, n, seed):
 def test_optimal_length_ar1_matches_theory(n):
     phi = 0.3
     theory = (2*phi/(1-phi**2))**(2/3) * n**(1/3)
-    estimates = [OptimalLength(ar1(phi, n, seed)) for seed in range(40)]
+    estimates = [optimal_block_length(ar1(phi, n, seed)) for seed in range(40)]
     assert np.mean(estimates) == pytest.approx(theory, rel=0.12)
 
 # Patton's rule for the lag cut-off M, written out directly: autocorrelations on the common sample, mhat is the first
@@ -144,9 +147,9 @@ def reference_M(x):
     return 0 if mhat is None else min(2 * mhat, mmax)
 
 def test_lag_cutoff_matches_reference_rule(monkeypatch):
-    import stationary_bootstrap_calibrate as sbc
+    sbc = importlib.import_module("insurance_python.resampling.bootstrap")
     seen = []
-    def spy_lam(x): # OptimalLength calls lam(kk/M) with kk = -M..M, which reveals M
+    def spy_lam(x): # optimal_block_length calls lam(kk/M) with kk = -M..M, which reveals M
         seen.append((len(x) - 1) // 2)
         return lam(x)
     monkeypatch.setattr(sbc, "lam", spy_lam)
@@ -155,6 +158,6 @@ def test_lag_cutoff_matches_reference_rule(monkeypatch):
         for _ in range(150):
             x = rng.normal(size=n) if rng.random() < 0.5 else np.cumsum(rng.normal(size=n))
             seen.clear()
-            OptimalLength(x)
+            optimal_block_length(x)
             M = seen[0] if seen else 0
             assert M == reference_M(x), f"n={n}: M={M}, expected {reference_M(x)}"
