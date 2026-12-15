@@ -133,7 +133,7 @@ class BrownianMotion():
         #    The Brownian motions need to start at 0 at time 0 and run for 3 units of time with an increment of 0.5.
         #
         #   import numpy as np
-        #   from Vasicek import BrownianMotion
+        #   from insurance_python import BrownianMotion
         #   np.random.seed(0)
         #   BrownianMotion(x0 = 0).generate_wiener_process(3, 0.5, 0.4)
         #   [out] = [array([0.        , 1.24737338, 1.93944564, 3.26000856, 3.93182252,
