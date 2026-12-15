@@ -73,7 +73,7 @@ def test_crossval_L0_does_not_add_mean_twice():
 def test_fan_chart_mean(series):
     s = SSA(series, 24, rng=1)
     xM, xCi, xSamp = s.forecast(3, 12, num_samp=50, display="on")
-    line = [l for l in plt.gca().get_lines() if l.get_label() == "Forecast Mean"][0]
+    line = [ln for ln in plt.gca().get_lines() if ln.get_label() == "Forecast Mean"][0]
     assert np.allclose(line.get_ydata(), xSamp.mean(axis=0))
 
 # The relative contribution to the variance uses the squared singular values

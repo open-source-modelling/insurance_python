@@ -12,8 +12,8 @@ The models are now one installable Python package, `insurance-python`, imported 
 
 - `pyproject.toml`, so the package installs with `pip install .` (or `pip install -e ".[plot]"` while developing).
   It needs Python 3.11 or later, NumPy 2.0, SciPy 1.13 and pandas 2.2.2 or later.
-- Optional extras: `plot` (matplotlib and seaborn, needed only by the plotting methods of `SSA`), `dev` (test and
-  build tools) and `docs` (the documentation site).
+- Optional extras: `plot` (matplotlib and seaborn, needed only by the plotting methods of `SSA`), `dev` (tools to
+  test, lint, type check and build the package) and `docs` (the documentation site).
 - Every name is imported from the top of the package, for example `from insurance_python import sw_calibrate`.
 - An `rng` argument on every function that draws random numbers: `simulate_vasicek_one_factor`,
   `simulate_vasicek_two_factor`, `simulate_hull_white_one_factor`, `simulate_dothan_one_factor`,
@@ -24,9 +24,13 @@ The models are now one installable Python package, `insurance-python`, imported 
   still makes results reproducible. A seed passed as `rng` gives different numbers from the same seed passed to
   `np.random.seed`.
 - `simulate_vasicek_two_factor` as a function of its own; it used to be a method of `BrownianMotion`.
-- A documentation site built with MkDocs from the `docs` folder and the docstrings (`mkdocs serve`).
+- A documentation site, <https://open-source-modelling.github.io/insurance_python/>, built with MkDocs from the
+  `docs` folder and the docstrings.
 - Docstring examples are run as tests (`pytest --doctest-modules`), and the example scripts and notebooks are
   run by the test suite.
+- Continuous integration with GitHub Actions: the tests on Linux and Windows with Python 3.11 to 3.14 and with
+  the lowest supported versions of the dependencies, linting with ruff, type checking with mypy, a check of the
+  built package, and publishing of the documentation site from the main branch.
 
 ### Changed
 

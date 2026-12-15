@@ -5,6 +5,9 @@
  Technical documentation published by EIOPA and used to derive the risk-free interest 
  rate term structure (Version published on 12/09/2019).
 """
+import numpy as np
+from insurance_python import sw_calibrate, sw_extrapolate
+
 ## This example
 
 """ The example is taken from EIOPA's own Excel implementation tool (_Smith-Wilson 
@@ -13,8 +16,6 @@
  We are interested in extrapolating the curve for up to 65 years.
  To make the code more readable, numpy is used for matrix multiplication.
 """
-import numpy as np
-from insurance_python import sw_calibrate, sw_extrapolate
 
 ## Inputs
 #   - Observed spot rates (r_Obs)
@@ -26,7 +27,7 @@ from insurance_python import sw_calibrate, sw_extrapolate
 M_Obs = np.transpose(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]))
 r_Obs = np.transpose(np.array([0.0131074591432979, 0.0222629098372424, 0.0273403667327403, 0.0317884414257146, 0.0327205345299401, 0.0332867589595655, 0.0336112121443886, 0.0341947663149128, 0.0345165922380981, 0.0346854377006694, 0.0357173340791270, 0.0368501673784445, 0.0376263620230677, 0.0385237084707761, 0.0395043823351044, 0.0401574909803133, 0.0405715278625131, 0.0415574765441695, 0.0415582458410996, 0.0425511326946310]))
 ufr = 0.042 # Ultimate forward rate ufr represents the rate to which the rate curve will converge as time increases.
-alpha = 0.142068; # Convergence speed parameter alpha controls the speed at which the curve converges towards the ufr from the last liquid point.
+alpha = 0.142068 # Convergence speed parameter alpha controls the speed at which the curve converges towards the ufr from the last liquid point.
 M_Target = np.transpose(np.arange(1,66)) # For which maturities do we want the SW algorithm to calculate the rates. In this case, for every year up to 65.
 
 ## Implementation

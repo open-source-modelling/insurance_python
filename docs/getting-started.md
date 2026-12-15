@@ -20,9 +20,12 @@ it in editable mode with the development tools:
 ```bash
 pip install -r requirements-dev.txt
 pytest
+ruff check .
+mypy
 ```
 
-`pytest` runs the tests, the examples in the docstrings, and the example scripts and notebooks.
+`pytest` runs the tests, the examples in the docstrings, and the example scripts and notebooks. `ruff check .`
+lints the code and `mypy` checks the type hints. GitHub Actions runs the same checks on every pull request.
 
 ## First steps
 
