@@ -69,7 +69,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     2.0        0.091867
     """
     
-    rng = as_generator(rng)
+    generator = as_generator(rng)
     if not (np.isfinite(r0) and np.isfinite(lam)):
         raise ValueError("r0 and lam must be finite numbers")
     if not 0 < a < np.inf: # also rejects NaN
@@ -88,7 +88,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     r = np.ones(N) * r0
 
     for t in range(1,N):
-        r[t] = r[t-1] * np.exp(-a*delta_t)+lam*(1-np.exp(-a*delta_t))+sigma*np.sqrt((1-np.exp(-2*a*delta_t))/(2*a))* rng.normal(loc = 0,scale = 1)
+        r[t] = r[t-1] * np.exp(-a*delta_t)+lam*(1-np.exp(-a*delta_t))+sigma*np.sqrt((1-np.exp(-2*a*delta_t))/(2*a))* generator.normal(loc = 0,scale = 1)
 
     data = {'Time' : time, 'Interest Rate' : r}
 
@@ -150,7 +150,7 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     1.5             0.016931               0.040843
     2.0             0.011185               0.035711
     """
-    rng = as_generator(rng)
+    generator = as_generator(rng)
     for name, value in [("r0", r0), ("a", a), ("b", b), ("sigma", sigma)]: # a third element would be ignored without an error
         if np.size(value) != 2:
             raise ValueError(f"{name} must have 2 elements, one for the real rate and one for inflation")
@@ -181,7 +181,7 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     var_e, var_s = integral_of_exp(2 * a_e), integral_of_exp(2 * a_s) # variance of the noise of each process divided by sigma^2
     rho_noise = rho * integral_of_exp(a_e + a_s) / np.sqrt(var_e * var_s) # correlation of the noise of the two processes, equal to rho if a_e = a_s
 
-    wiener_process = BrownianMotion().generate_wiener_process(T, dt, rho_noise, rng=rng) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
+    wiener_process = BrownianMotion().generate_wiener_process(T, dt, rho_noise, rng=generator) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
 
     # The increments of the Brownian motions have variance delta_t; rescaling them gives the exact noise of each process
     noise_e = sigma_e * np.sqrt(var_e / delta_t) * np.diff(wiener_process[0])

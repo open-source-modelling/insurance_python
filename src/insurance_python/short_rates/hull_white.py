@@ -65,7 +65,7 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t, f, rng: RNGLike = 
     4.0        0.037418
     """
 
-    rng = as_generator(rng)
+    generator = as_generator(rng)
     if not a > 0:
         raise ValueError("a must be positive") # a = 0 is a different model (Ho-Lee) that needs other formulas
     t = np.asarray(t, dtype=float)
@@ -82,7 +82,7 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t, f, rng: RNGLike = 
         deltat = t[el] - t_prev
         mean = x_prev * np.exp(-a*deltat)
         var = sigma**2/(2*a) * (1 - np.exp(-2*a*deltat))
-        x[el] = rng.normal(mean, np.sqrt(var))
+        x[el] = generator.normal(mean, np.sqrt(var))
         x_prev, t_prev = x[el], t[el]
     r = x + alpha
 
