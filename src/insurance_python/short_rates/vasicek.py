@@ -175,8 +175,8 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     # Exact discretisation of the two Vasicek processes, as in the one factor model. Over a step delta_t each process
     # decays towards its mean by exp(-a*delta_t) and receives normal noise with variance sigma^2 * (1 - exp(-2*a*delta_t)) / (2*a).
     # The noise of the two processes has covariance rho * sigma_e * sigma_s * (1 - exp(-(a_e+a_s)*delta_t)) / (a_e+a_s).
-    def integral_of_exp(k): # integral of exp(-k*u) du from 0 to delta_t
-        return delta_t if k == 0 else (1 - np.exp(-k * delta_t)) / k
+    def integral_of_exp(k: float) -> float: # integral of exp(-k*u) du from 0 to delta_t
+        return float(delta_t if k == 0 else (1 - np.exp(-k * delta_t)) / k)
 
     var_e, var_s = integral_of_exp(2 * a_e), integral_of_exp(2 * a_s) # variance of the noise of each process divided by sigma^2
     rho_noise = rho * integral_of_exp(a_e + a_s) / np.sqrt(var_e * var_s) # correlation of the noise of the two processes, equal to rho if a_e = a_s

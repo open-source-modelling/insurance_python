@@ -1,10 +1,11 @@
 """Brownian motion: correlated multi-dimensional increments and one- or two-dimensional Wiener processes."""
 
 import warnings
-from typing import List, Optional, Union
+from typing import Any, overload
 
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 
 from .._random import RNGLike, as_generator
 from .._deprecation import deprecated_alias
@@ -60,7 +61,6 @@ def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: 
            [1.90535587, 3.41001832]])
     """
  
-    #rng = as_generator(rng)
     generator = as_generator(rng)
     def Cholesky(X:np.ndarray, tol: float) ->np.ndarray:
         """
@@ -118,7 +118,7 @@ def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: 
     return Y
 
 
-class BrownianMotion():
+class BrownianMotion:
     """
     Sample paths of a one- or two-dimensional Brownian motion (Wiener process).
 
@@ -137,7 +137,15 @@ class BrownianMotion():
 
         self.x0 = float(x0)
 
-    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: Optional[float] = None, rng: RNGLike = None) -> Union[np.ndarray, List[np.ndarray]]:
+    # Without rho the result is one path, with rho a list of two. The overloads tell a type checker which one a call gets
+    @overload
+    def generate_wiener_process(self, T: float = ..., dt: float = ..., rho: None = None, rng: RNGLike = ...) -> np.ndarray: ...
+    @overload
+    def generate_wiener_process(self, T: float, dt: float, rho: float, rng: RNGLike = ...) -> list[np.ndarray]: ...
+    @overload
+    def generate_wiener_process(self, T: float = ..., dt: float = ..., *, rho: float, rng: RNGLike = ...) -> list[np.ndarray]: ...
+
+    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: float | None = None, rng: RNGLike = None) -> np.ndarray | list[np.ndarray]:
         """
         Sample a path of one Brownian motion, or of two correlated Brownian motions.
 
@@ -210,7 +218,7 @@ class BrownianMotion():
     # Previous name of the method, kept so that existing code keeps working
     generate_weiner_process = generate_wiener_process
 
-    def simulate_Vasicek_Two_Factor(self, *args, **kwargs):
+    def simulate_Vasicek_Two_Factor(self, *args: Any, **kwargs: Any) -> pd.DataFrame:
         """
         Deprecated. Use [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor] instead.
         """
