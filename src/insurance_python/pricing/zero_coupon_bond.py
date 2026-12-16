@@ -1,13 +1,14 @@
 """Monte Carlo price of a zero-coupon bond under the two-factor Vasicek model."""
 
 import numpy as np
+from collections.abc import Sequence 
 
 from .._random import RNGLike, as_generator
 from ..short_rates.vasicek import simulate_vasicek_two_factor
 
 __all__ = ["ZeroCouponBond"]
 
-class ZeroCouponBond():
+class ZeroCouponBond:
     """
     Zero-coupon bond paying 1 at maturity, priced by Monte Carlo under the two-factor Vasicek model.
 
@@ -29,14 +30,13 @@ class ZeroCouponBond():
     >>> round(float(price), 4)
     0.971
     """
-    def __init__(self,
-                 maturity):
+    def __init__(self, maturity:float)->None:
 
         if not maturity > 0: # also rejects NaN
             raise ValueError("The maturity of the bond must be positive")
         self._T = maturity
 
-    def price(self, r0, a, b, sigma, rho, T, dt, nScen, rng: RNGLike = None) -> float:
+    def price(self, r0: Sequence[float], a: Sequence[float], b: Sequence[float], sigma: Sequence[float], rho: float, T: float, dt: float, nScen: int, rng: RNGLike = None) -> float:
         """
         Monte Carlo price of the bond.
 
@@ -76,6 +76,7 @@ class ZeroCouponBond():
         slightly (about 0.4% for a 5-year bond with ``dt = 0.5``). Use a smaller ``dt`` when the price needs to be
         accurate.
         """
+        
         generator = as_generator(rng)
         if isinstance(nScen, bool) or not isinstance(nScen, (int, np.integer)): # the number of scenarios sizes an array
             raise TypeError("nScen must be an integer")
@@ -93,10 +94,10 @@ class ZeroCouponBond():
         for i in range(nScen):
             simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt, rng=generator)
             # The bond pays a nominal amount, so it is discounted with the nominal rate up to its maturity
-            nominal_rate = simulation['Nominal Interest Rate'].values[:steps_to_maturity + 1]
-            time = simulation.index.values[:steps_to_maturity + 1]
+            nominal_rate = simulation['Nominal Interest Rate'].to_numpy()[:steps_to_maturity + 1]
+            time = simulation.index.to_numpy()[:steps_to_maturity + 1]
             discount_factors[i] = np.exp(-np.trapezoid(nominal_rate, time))
-        self._price = np.mean(discount_factors)
+        self._price = float(np.mean(discount_factors))
         return self._price
 
     # Previous name of the method, kept so that existing code keeps working

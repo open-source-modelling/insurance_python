@@ -103,3 +103,5 @@ select = ["E4", "E7", "E9", "F", "B"]
 [tool.mypy]
 files = ["src"]
 python_version = "3.11"
+strict = true
+warn_unreachable = true

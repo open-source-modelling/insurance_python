@@ -4,12 +4,12 @@ Based on the EIOPA technical documentation of the risk-free interest rate term s
 """
 
 import numpy as np
-
+import numpy.typing as npt
 from .._deprecation import deprecated_alias
 
 __all__ = ["wilson_kernel", "sw_calibrate", "sw_extrapolate", "alpha_gap", "calibrate_alpha"]
 
-def wilson_kernel(u: np.ndarray, v: np.ndarray, alpha: float) -> np.ndarray:
+def wilson_kernel(u: npt.ArrayLike, v: npt.ArrayLike, alpha: float) -> np.ndarray:
     """
     Heart of the Wilson function for two sets of maturities.
 
@@ -49,10 +49,10 @@ def wilson_kernel(u: np.ndarray, v: np.ndarray, alpha: float) -> np.ndarray:
     v_Mat = np.tile(v, [u.size, 1])
 
     # Return the heart of the Wilson function from paragraph 134
-    return 0.5 * (alpha * (u_Mat + v_Mat) + np.exp(-alpha * (u_Mat + v_Mat)) - alpha * np.absolute(u_Mat-v_Mat) - np.exp(-alpha * np.absolute(u_Mat-v_Mat)))
+    return np.asarray(0.5 * (alpha * (u_Mat + v_Mat) + np.exp(-alpha * (u_Mat + v_Mat)) - alpha * np.absolute(u_Mat-v_Mat) - np.exp(-alpha * np.absolute(u_Mat-v_Mat))))
 
 
-def sw_calibrate(r: np.ndarray, M: np.ndarray, ufr: float, alpha: float) -> np.ndarray:
+def sw_calibrate(r: npt.ArrayLike, M: npt.ArrayLike, ufr: float, alpha: float) -> np.ndarray:
     """
     Calibrate the Smith-Wilson algorithm to observed zero-coupon rates.
 
@@ -257,9 +257,9 @@ def alpha_gap(M_Obs: np.ndarray, r_Obs: np.ndarray, ufr: float, alpha: float, Ta
     Q = np.diag(d) @ C                            # Matrix Q described in paragraph 141
     b = sw_calibrate(r_Obs, M_Obs, ufr, alpha)     # Calculate the calibration vector b using the equation from paragraph 151
     K = (1+alpha * M_Obs @ Q@ b) / (np.sinh(alpha * M_Obs.transpose())@ Q@ b) # Calculate kappa as defined in the paragraph 157
-    return( alpha/np.abs(1 - K*np.exp(alpha*T))-Tau) # Gap g(alpha) at the convergence point from paragraph 160, minus the tolerance Tau
+    return float(alpha/np.abs(1 - K*np.exp(alpha*T))-Tau) # Gap g(alpha) at the convergence point from paragraph 160, minus the tolerance Tau
 
-def calibrate_alpha(xStart: float, xEnd: float, M_Obs: np.ndarray, r_Obs: np.ndarray, ufr: float, Tau: float, Precision: float, maxIter: int)->float:
+def calibrate_alpha(xStart: float, xEnd: float, M_Obs: npt.ArrayLike, r_Obs: npt.ArrayLike, ufr: float, Tau: float, Precision: float, maxIter: int)->float:
     """
     Find the convergence speed alpha with the bisection method.
 

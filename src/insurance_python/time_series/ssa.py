@@ -2,22 +2,22 @@
 
 import importlib
 import warnings
-from typing import Optional
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 from .._random import RNGLike, as_generator
 
 __all__ = ["SSA"]
 
-
 class _OptionalModule:
     """Import a plotting library the first time it is used, so the package works without it."""
 
-    def __init__(self, name):
+    def __init__(self, name:str)->None:
         self._name = name
 
-    def __getattr__(self, attribute):
+    def __getattr__(self, attribute:str) -> Any:
         try:
             module = importlib.import_module(self._name)
         except ImportError as error:
@@ -108,7 +108,7 @@ class SSA:
     ((1, 64), (2, 4), (50, 4))
     """
 
-    def __init__(self, x: np.ndarray, L0: Optional[int], rng: RNGLike = None):
+    def __init__(self, x: npt.ArrayLike, L0: int | None, rng: RNGLike = None)-> None:
     
         # Random numbers for the residual bootstrap of forecast (None, an integer seed or a numpy.random.Generator;
         # None uses NumPy's global random state, so np.random.seed still works)
@@ -148,7 +148,7 @@ class SSA:
         self.H = Hx 
 
 
-    def mustBeNumericArray(self, x:np.ndarray):
+    def mustBeNumericArray(self, x:np.ndarray)-> bool:
         """
         Check that ``x`` is a numeric numpy vector.
 
@@ -175,7 +175,7 @@ class SSA:
 
         return True
     
-    def validateL0(self, L0: int):
+    def validateL0(self, L0: int)->int:
         """
         Check the number of lags ``L0`` and return it as an int.
 
@@ -208,7 +208,7 @@ class SSA:
 
         return L
                 
-    def embedding(self, x: np.ndarray, L0: int):
+    def embedding(self, x: np.ndarray, L0: int)-> np.ndarray:
         """
         Trajectory (Hankel) matrix of a series.
 
@@ -232,7 +232,7 @@ class SSA:
         
         return Hx
     
-    def reconstruction(self, r0):
+    def reconstruction(self, r0:npt.ArrayLike)-> np.ndarray:
         """
         Reconstruct the signal from a subset of eigen-triples.
 
@@ -254,9 +254,9 @@ class SSA:
         y = self.U[:,r.flatten()] @ Sr @ self.V[:,r.flatten()].transpose()
         y = self.hankelization(y)     
         y = y + self.mX
-        return y
+        return np.asarray(y)
     
-    def validateR0(self, r0,):
+    def validateR0(self, r0: npt.ArrayLike)-> np.ndarray:
         """
         Check ``r0`` and turn it into 0-based eigen-triple indices.
 
@@ -305,7 +305,7 @@ class SSA:
             raise ValueError(f"r0 contains index {int(np.max(r0_arr))}, but the eigen-triples that can be used are numbered 0 to {max_index}")
         return r0_arr.astype(int).reshape(1, -1)
         
-    def checkMaxSingularValues(self, r0=None):
+    def checkMaxSingularValues(self, r0: int | np.ndarray | None =None)-> list[Any]:
         """
         Check that ``r0`` uses at most ``L`` eigen-triples.
 
@@ -338,7 +338,7 @@ class SSA:
         return [ft, max_singular_values]        
     
 
-    def grouping(self, G: np.ndarray, display = "on"):
+    def grouping(self, G: np.ndarray, display:str = "on")-> np.ndarray:
         """
         Group eigen-triples into components.
 
@@ -387,7 +387,7 @@ class SSA:
 
         return y
 
-    def bootstrap(self, r, m: int):
+    def bootstrap(self, r:np.ndarray, m: int)->list[Any]:
         """
         Bootstrap copies of the series from the residuals of the reconstructed signal.
 
@@ -419,9 +419,9 @@ class SSA:
         random_indices = self.generator.integers(0, z_len, size=(m, z_len))
         R = ols_res[random_indices]
         Rz = R + np.tile(z, (m, 1))
-        return Rz
+        return np.asarray(Rz)
 
-    def forecast(self, r0, M, num_samp=100, display="off"):
+    def forecast(self, r0:npt.ArrayLike, M:int, num_samp:int | None=100, display:str="off")-> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
         """
         Forecast the signal with the recursive SSA algorithm.
 
@@ -517,7 +517,7 @@ class SSA:
 
         return xM, None, None
 
-    def forecastRecursive(self, y, P, M):
+    def forecastRecursive(self, y: np.ndarray, P: np.ndarray, M: int)-> np.ndarray:
         """
         Forecast a series ``M`` periods ahead with the linear recurrent formula.
 
@@ -564,7 +564,7 @@ class SSA:
 
         return yNew
 
-    def plotSingularValues(self, num_values=None, display='double'):
+    def plotSingularValues(self, num_values: int | None = None, display: str = 'double') -> None:
         """
         Plot the singular values and their cumulative share of the variance.
 
@@ -628,7 +628,7 @@ class SSA:
         plt.show()
 
 
-    def wcorrelation(self, G, display='on'):
+    def wcorrelation(self, G:np.ndarray, display:str='on')-> np.ndarray:
         """
         Weighted correlation (w-correlation) matrix of grouped components.
 
@@ -676,9 +676,9 @@ class SSA:
             plt.title('w-correlation matrix')
             plt.show()
 
-        return C
+        return np.asarray(C)
 
-    def scatterplotsEigenvectors(self, G):
+    def scatterplotsEigenvectors(self, G: np.ndarray) -> None:
         """
         Plot pairs of eigenvectors to show the periodicity of their component.
 
@@ -713,7 +713,7 @@ class SSA:
                 print(f'Component {k} corresponds to {np.max(indices.shape)} singular vectors; scatter plot not possible.')
         plt.show()
 
-    def crossval_r0(self, qInSample=0.9, numTest=100, display="on"):
+    def crossval_r0(self, qInSample:float = 0.9, numTest:int = 100, display:str = "on")-> tuple[int, np.ndarray]:
         """
         Choose the number of eigen-triples by cross-validation.
 
@@ -787,7 +787,7 @@ class SSA:
         return best_r0, best_rmse
 
 
-    def crossval_L0(self, r0, qInSample = 0.9, numTest = 100, display= "on"):
+    def crossval_L0(self, r0:npt.ArrayLike, qInSample: float = 0.9, numTest: int = 100, display: str = "on")-> tuple[int, np.ndarray]:
         """
         Choose the number of lags by cross-validation.
 
@@ -871,7 +871,7 @@ class SSA:
         return best_L0, best_rmse
 
 
-    def backtest(self, r0, qInSample):
+    def backtest(self, r0:npt.ArrayLike, qInSample:npt.ArrayLike)-> tuple[np.ndarray, np.ndarray]:
         """
         Backtest the SSA forecast.
 
@@ -925,7 +925,7 @@ class SSA:
 
         return testRMSE, xF
 
-    def validateQInSample(self, qInSample):
+    def validateQInSample(self, qInSample: float)-> int:
         """
         Check the in-sample share and return the number of in-sample observations.
 
@@ -943,7 +943,7 @@ class SSA:
                              f"at least 2 must be in-sample and at least 1 out-of-sample")
         return numInSamp
 
-    def validateNumVal(self, numVal):
+    def validateNumVal(self, numVal:int)-> int:
         """
         Check that the number of singular values to plot is an integer from 1 to ``L`` and return it as an int.
 
@@ -966,7 +966,7 @@ class SSA:
 
         return int(numVal)
 
-    def validateG0(self, G0):
+    def validateG0(self, G0: np.ndarray)-> np.ndarray:
         """
         Check a grouping array ``G0`` and return it.
 
@@ -1003,7 +1003,7 @@ class SSA:
             raise ValueError("length(G0) must be equal to the embedding dimension L + 1")
 
 
-    def mustBePositive(self, value):
+    def mustBePositive(self, value: int | np.ndarray)-> bool:
         """
         Check that an integer, or every element of an array, is non-negative.
 
@@ -1028,7 +1028,7 @@ class SSA:
             raise TypeError("Input must be an integer or a numpy array of numbers.")
         return True
 
-    def noGaps(self, G0):
+    def noGaps(self, G0: np.ndarray) -> None:
         """
         Check that the group numbers in ``G0`` run from 1 to their maximum without gaps.
 
@@ -1044,7 +1044,7 @@ class SSA:
             if i_number not in presentNumbers:
                 raise ValueError("G0 must not have any gaps.")
 
-    def hankelization(self, Y):
+    def hankelization(self, Y: np.ndarray) -> np.ndarray:
         """
         Diagonal averaging of a matrix into a series.
 
@@ -1091,7 +1091,7 @@ class ssaBasic(SSA):
     Deprecated name of [`SSA`][insurance_python.SSA]. Use SSA instead.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args:Any, **kwargs:Any)-> None:
         warnings.warn(
             "ssaBasic is deprecated and will be removed in a future release; use SSA instead",
             DeprecationWarning,

@@ -234,10 +234,10 @@ def optimal_block_length(data: np.ndarray) ->float:
             Bstar = bmax
     else:
         Bstar = 1.0
-    return Bstar
+    return float(Bstar)
 
 
-def mlag(x: np.ndarray,n)-> np.ndarray:
+def mlag(x: np.ndarray,n: int)-> np.ndarray:
     """
     Matrix of lagged copies of a series.
 
