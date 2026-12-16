@@ -579,14 +579,16 @@ class SSA:
 
         Raises
         ------
+        TypeError
+            If ``num_values`` is not an integer.
         ValueError
-            If ``display`` is not one of the options, or ``num_values`` is above ``L``.
+            If ``display`` is not one of the options, or ``num_values`` is below 1 or above ``L``.
         """
 
         if num_values is None:
             num_values = min(self.L, 30)
         
-        self.validateNumVal(num_values)
+        num_values = self.validateNumVal(num_values)
         
         D = np.diag(self.S)
         Drel = np.cumsum(D**2) / np.sum(D**2) # Variance explained is proportional to the squared singular values
@@ -740,7 +742,9 @@ class SSA:
 
         inX = X0[0, :numInSamp][np.newaxis, :]
         outX = X0[0, numInSamp:][np.newaxis, :]
-        L0 = self.L
+        # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning,
+        # which is meant for an L0 that the user chose
+        L0 = min(self.L, numInSamp // 2)
         tmpSSA = SSA(inX, L0, rng=self.rng)
 
         [ft, max_r0] = tmpSSA.checkMaxSingularValues()
@@ -905,14 +909,13 @@ class SSA:
         maxOutSamp = numObs - minInSamp
         xF = np.zeros((maxOutSamp, 2))
 
-        L0 = self.L
-
         for idx, q in enumerate(qInSample):
             inSampObs = int(np.floor(q * numObs))
             outSampObs = numObs-inSampObs
             inX = self.x[:, :inSampObs] + self.mX
             outX = self.x[:, inSampObs:]
-            mySSA = SSA(inX, L0, rng=self.rng)
+            # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning
+            mySSA = SSA(inX, min(self.L, inSampObs // 2), rng=self.rng)
             # SSA forecasting
             [xF_SSA, _, _] = mySSA.forecast(r0, outSampObs, num_samp=None) # bootstrap intervals are not needed here
             xF_SSA = xF_SSA[:,inSampObs:]
@@ -942,22 +945,26 @@ class SSA:
 
     def validateNumVal(self, numVal):
         """
-        Check that the number of singular values to plot is a scalar no larger than ``L``.
+        Check that the number of singular values to plot is an integer from 1 to ``L`` and return it as an int.
 
         Raises
         ------
+        TypeError
+            If ``numVal`` is not an integer.
         ValueError
-            If ``numVal`` is not a scalar or is above ``L``.
+            If ``numVal`` is below 1 or above ``L``.
         """
-        if not np.isscalar(numVal):
-            raise ValueError("numVal must be a scalar")
+        # NumPy integers are integers too. bool is excluded, because True would quietly mean 1
+        if isinstance(numVal, bool) or not isinstance(numVal, (int, np.integer)):
+            raise TypeError(f"numVal must be an integer. Got {numVal!r}")
 
-        numVal = abs(numVal)
+        if numVal < 1:
+            raise ValueError(f"numVal must be at least 1. Got {numVal}")
 
         if numVal > self.L:
             raise ValueError("must be less than or equal to the embedding dimension L")
 
-        return numVal
+        return int(numVal)
 
     def validateG0(self, G0):
         """
@@ -965,14 +972,21 @@ class SSA:
 
         Raises
         ------
+        TypeError
+            If ``G0`` is not a numpy array.
         ValueError
-            If ``G0`` is empty, negative, has gaps, does not have ``L + 1`` elements, or assigns eigen-triples that do
-            not exist to a group.
+            If ``G0`` is empty, not one-dimensional, negative, has gaps, does not have ``L + 1`` elements, or assigns
+            eigen-triples that do not exist to a group.
         """
         if G0 is None:
             raise ValueError("G0 must be a non-empty, positive, numeric array or number")
-        
-        # Is G0 non-negative ToDo check if it can be an array
+        if not isinstance(G0, np.ndarray):
+            raise TypeError(f"G0 must be a numpy array. Got {type(G0).__name__}")
+        # grouping, wcorrelation and scatterplotsEigenvectors index G0 as a 1-dimensional array
+        if G0.ndim != 1:
+            raise ValueError(f"G0 must be a one-dimensional array. Got an array of shape {G0.shape}")
+
+        # Is G0 non-negative
         if not self.mustBePositive(G0):
             raise ValueError("G0 must be a non-empty, positive, numeric array or number")
 
@@ -1008,9 +1022,8 @@ class SSA:
         if isinstance(value, int):
             return value >= 0
         elif isinstance(value, (np.ndarray, np.matrix)):
-            for x in value:
-                if np.all(x<0):
-                    raise ValueError("Input must be all positive")
+            if np.any(value < 0): # every element, whatever the shape of the array
+                raise ValueError("Input must be all positive")
         else:
             raise TypeError("Input must be an integer or a numpy array of numbers.")
         return True

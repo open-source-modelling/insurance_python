@@ -12,6 +12,12 @@ def test_T_not_multiple_of_dt_raises():
     with pytest.raises(ValueError, match="multiple of dt"):
         simulate_dothan_one_factor(0.1, 1.0, 0.2, 10, 0.3)
 
+# A negative T with a negative dt used to give NaN rates with a RuntimeWarning, and dt = 0 a ZeroDivisionError
+@pytest.mark.parametrize(("T", "dt"), [(-1, -0.5), (1, 0), (0, 0.1), (1, -0.1), (np.nan, 0.1), (1, np.inf)])
+def test_non_positive_T_or_dt_raises(T, dt):
+    with pytest.raises(ValueError, match="T and dt must be positive numbers"):
+        simulate_dothan_one_factor(0.1, 1.0, 0.2, T, dt)
+
 # The old normal approximation gave negative rates on most paths with a large volatility
 def test_rates_stay_positive_with_large_volatility():
     rng = np.random.default_rng(0)

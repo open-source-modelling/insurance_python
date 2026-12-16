@@ -94,6 +94,17 @@ work, without a warning, as other names for `generate_wiener_process` and `price
 
 - The per-folder `LICENSE` files; the root `LICENSE` (MIT) covers the whole project.
 
+### Fixed
+
+- `simulate_dothan_one_factor` raises a `ValueError` when `T` or `dt` is not positive. A negative `T` with a
+  negative `dt` used to give `NaN` rates, and `dt = 0` a `ZeroDivisionError`.
+- `SSA.plotSingularValues` raises a clear error when `num_values` is not an integer from 1 to `L`. Zero or a
+  negative number used to fail with an unrelated NumPy error.
+- `SSA.grouping`, `SSA.wcorrelation` and `SSA.scatterplotsEigenvectors` raise a `ValueError` for a grouping array
+  that is not one-dimensional, instead of an `IndexError`.
+- `SSA.crossval_r0` and `SSA.backtest` no longer warn that `L0` was reduced for the in-sample part. The results are
+  the same.
+
 ## [1.0.0] - 2026-10-20
 
 The collection of standalone model folders, as cited in `CITATION.cff`.

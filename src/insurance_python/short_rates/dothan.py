@@ -41,7 +41,7 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     Raises
     ------
     ValueError
-        If ``T`` is not a positive multiple of ``dt``.
+        If ``T`` or ``dt`` is not positive, or ``T`` is not a multiple of ``dt``.
 
     References
     ----------
@@ -60,6 +60,8 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     2.0        0.013365
     """
     rng = as_generator(rng)
+    if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
+        raise ValueError("T and dt must be positive numbers")
     steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
     if steps < 1 or not np.isclose(steps * dt, T):
         raise ValueError("T must be a positive multiple of dt")

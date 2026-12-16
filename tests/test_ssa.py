@@ -98,8 +98,7 @@ def test_backtest(series, q):
 # Plot labels describe what is plotted: the in-sample L actually used, and which eigen-triples were used
 def test_crossval_plot_titles(series):
     s = SSA(series, 60) # the 90% in-sample part has 108 observations, so its L is reduced to 54
-    with pytest.warns(UserWarning, match="Reducing it to 54"):
-        s.crossval_r0(0.9, 5, "on")
+    s.crossval_r0(0.9, 5, "on")
     assert plt.gca().get_title() == "Cross-validation of r with L = 54"
     assert plt.gca().get_xlabel() == "r (number of eigen-triples)"
     s.crossval_L0(3, 0.9, 5, "on")
@@ -248,3 +247,45 @@ def test_valid_qInSample(series, q):
     _, rmse_L = s.crossval_L0(3, q, 5, "off")
     testRMSE, _ = s.backtest(3, [q])
     assert np.isfinite(rmse_r).all() and np.isfinite(rmse_L).all() and np.isfinite(testRMSE).all()
+
+# A zero or negative number of values used to pass the check and fail later with an unrelated NumPy error
+@pytest.mark.parametrize("num_values", [0, -5])
+def test_plot_singular_values_needs_at_least_one_value(series, num_values):
+    with pytest.raises(ValueError, match="numVal must be at least 1"):
+        SSA(series, 24).plotSingularValues(num_values)
+
+@pytest.mark.parametrize("num_values", [2.5, 5.0, "5", True, np.array([5])])
+def test_plot_singular_values_needs_an_integer(series, num_values):
+    with pytest.raises(TypeError, match="numVal must be an integer"):
+        SSA(series, 24).plotSingularValues(num_values)
+
+# A 2-D grouping array used to pass the checks and fail later with an IndexError
+def test_grouping_array_must_be_one_dimensional(series):
+    s = SSA(series, 24)
+    G = np.zeros((1, s.L + 1), dtype=int)
+    G[0, :4] = [1, 1, 2, 2]
+    with pytest.raises(ValueError, match="one-dimensional"):
+        s.grouping(G, "off")
+    with pytest.raises(ValueError, match="one-dimensional"):
+        s.wcorrelation(G, "off")
+    with pytest.raises(TypeError, match="G0 must be a numpy array"):
+        s.grouping(list(G[0]), "off")
+
+# mustBePositive used to test each row with np.all, so it missed a negative entry next to positive ones
+def test_must_be_positive_checks_every_element(series):
+    s = SSA(series, 24)
+    with pytest.raises(ValueError, match="all positive"):
+        s.mustBePositive(np.array([[1, -2, 3]]))
+    assert s.mustBePositive(np.array([[1, 2, 3]]))
+
+# crossval_r0 and backtest used to warn that L0 was reduced, although the user's L0 suits the whole series.
+# They now reduce L for the shorter in-sample part themselves, which gives the same results without the warning
+def test_crossval_r0_and_backtest_do_not_warn(series):
+    s = SSA(series, 60)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        s.crossval_r0(0.9, 5, "off")
+        _, xF = s.backtest(3, np.array([0.9, 0.8]))
+    # The 80% in-sample part has 96 observations, so its L is reduced to 48
+    xM, _, _ = SSA(series[:96], 48).forecast(3, 24, num_samp=None)
+    assert np.allclose(xF[:, 0], xM[0, 96:])
