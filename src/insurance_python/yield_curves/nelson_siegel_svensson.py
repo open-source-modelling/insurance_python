@@ -1,7 +1,5 @@
 """Nelson-Siegel-Svensson model of the yield curve."""
 
-from typing import Sequence
-
 import numpy as np
 import numpy.typing as npt
 from scipy.optimize import minimize
@@ -10,7 +8,7 @@ from .._deprecation import deprecated_alias
 
 __all__ = ["nss_curve", "nss_loss", "nss_fit"]
 
-def nss_curve(T: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float):
+def nss_curve(T: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float)-> np.ndarray:
     """
     Nelson-Siegel-Svensson rates at the maturities ``T``.
 
@@ -66,7 +64,7 @@ def nss_curve(T: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3:
 
     return beta0 + beta1*alpha1 + beta2*alpha2 + beta3*alpha3
 
-def nss_loss(params: Sequence[float] | np.ndarray, TimeVec: npt.ArrayLike, YieldVec: npt.ArrayLike):
+def nss_loss(params: Sequence[float] | np.ndarray, TimeVec: npt.ArrayLike, YieldVec: npt.ArrayLike)-> float:
     """
     Sum of squared differences between the Nelson-Siegel-Svensson curve and observed rates.
 

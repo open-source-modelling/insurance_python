@@ -387,7 +387,7 @@ class SSA:
 
         return y
 
-    def bootstrap(self, r:np.ndarray, m: int)->list[Any]:
+    def bootstrap(self, r: npt.ArrayLike, m: int)->np.ndarray:
         """
         Bootstrap copies of the series from the residuals of the reconstructed signal.
 

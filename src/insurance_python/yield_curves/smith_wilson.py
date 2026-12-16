@@ -196,7 +196,7 @@ def sw_extrapolate(M_Target: np.ndarray, M_Obs: np.ndarray, b: np.ndarray, ufr: 
     return rates
 
 
-def alpha_gap(M_Obs: np.ndarray, r_Obs: np.ndarray, ufr: float, alpha: float, Tau: float)->float:
+def alpha_gap(M_Obs: npt.ArrayLike, r_Obs: npt.ArrayLike, ufr: float, alpha: float, Tau: float)->float:
     """
     Convergence gap of the Smith-Wilson curve minus the tolerance ``Tau``.
 
