@@ -2,12 +2,12 @@
 
 import numpy as np
 
-from .._random import as_generator
+from .._random import RNGLike, as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["stationary_bootstrap", "optimal_block_length"]
 
-def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng=None)-> np.ndarray:
+def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng: RNGLike = None)-> np.ndarray:
     """
     Resample a time series with the stationary bootstrap.
 
@@ -61,7 +61,7 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng=Non
     """
 
     # Input validation
-    rng = as_generator(rng)
+    generator = as_generator(rng)
     if not m > 0: # also rejects NaN, which would start a new block at every step
         raise ValueError("Block length 'm' must be positive")
     if isinstance(sample_length, bool) or not isinstance(sample_length, (int, np.integer)): # it sizes the output array
@@ -79,15 +79,15 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng=Non
     accept = 1/m 
     data_length = data.shape[0]
 
-    sample_index = rng.integers(0, high=data_length, size=1)[0]
+    sample_index = generator.integers(0, high=data_length, size=1)[0]
     sample = np.zeros((sample_length,))
     for i_sample in range(sample_length):
-        if rng.uniform(0,1,1)>=accept:
+        if generator.uniform(0,1,1)>=accept:
             sample_index += 1
             if sample_index >= data_length:
                 sample_index=0
         else:
-            sample_index = rng.integers(0, high=data_length, size=1)[0]
+            sample_index = generator.integers(0, high=data_length, size=1)[0]
 
         sample[i_sample] = data[sample_index]
     return sample

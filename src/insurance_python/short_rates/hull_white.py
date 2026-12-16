@@ -3,12 +3,12 @@
 import numpy as np
 import pandas as pd
 
-from .._random import as_generator
+from .._random import RNGLike, as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["simulate_hull_white_one_factor"]
 
-def simulate_hull_white_one_factor(a: float, sigma: float, t, f, rng=None) ->pd.DataFrame:
+def simulate_hull_white_one_factor(a: float, sigma: float, t, f, rng: RNGLike = None) ->pd.DataFrame:
     """
     Simulate a path of the short rate with the one-factor Hull-White model.
 

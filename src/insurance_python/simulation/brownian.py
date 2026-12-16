@@ -6,12 +6,12 @@ from typing import List, Optional, Union
 import numpy as np
 import numpy.typing as npt
 
-from .._random import as_generator
+from .._random import RNGLike, as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["correlated_brownian_motion", "BrownianMotion"]
 
-def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: int, rng=None) -> np.ndarray:
+def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: int, rng: RNGLike = None) -> np.ndarray:
     """
     Sample increments of a correlated multi-dimensional Brownian motion.
 
@@ -60,7 +60,8 @@ def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: 
            [1.90535587, 3.41001832]])
     """
  
-    rng = as_generator(rng)
+    #rng = as_generator(rng)
+    generator = as_generator(rng)
     def Cholesky(X:np.ndarray, tol: float) ->np.ndarray:
         """
         Cholesky–Banachiewicz algorithm decomposes a Hermitian matrix into a product of a lower triangular matrix and its conjugate transpose.
@@ -108,7 +109,7 @@ def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: 
         raise ValueError(f"mu must have one element per Brownian motion ({E.shape[0]})")
 
     dim = E.shape[0]                                         # The number of Brownian motions (dimension) is the size of the Var-Covar matrix
-    Z = rng.normal(0,1,(sampleSize, dim)) # Generate independent increments of a dim dimensional Brownian motion. np.random.seed() makes them reproducible
+    Z = generator.normal(0,1,(sampleSize, dim)) # Generate independent increments of a dim dimensional Brownian motion. np.random.seed() makes them reproducible
     Y = np.zeros((sampleSize, dim))                          # Predefine the final output
     L = Cholesky(E, tol)                                     # Calculate the square root of the Var-Covar matrix
 
@@ -136,7 +137,7 @@ class BrownianMotion():
 
         self.x0 = float(x0)
 
-    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: Optional[float] = None, rng=None) -> Union[np.ndarray, List[np.ndarray]]:
+    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: Optional[float] = None, rng: RNGLike = None) -> Union[np.ndarray, List[np.ndarray]]:
         """
         Sample a path of one Brownian motion, or of two correlated Brownian motions.
 
@@ -178,7 +179,7 @@ class BrownianMotion():
         >>> BrownianMotion(x0=0).generate_wiener_process(2, 0.5, 0.4, rng=0)
         [array([0.        , 0.08890469, 0.54175189, 0.16297644, 1.08504372]), array([ 0.        , -0.05005186,  0.19907007,  0.28190027,  1.26450579])]
         """
-        rng = as_generator(rng)
+        generator = as_generator(rng)
         if not dt > 0: # also rejects NaN
             raise ValueError("dt must be positive")
         steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
@@ -191,13 +192,13 @@ class BrownianMotion():
 
         if rho is None: # if rho is empty, generate a one-dimensional Brownian motion
 
-            dW = rng.normal(scale = np.sqrt(dt), size = steps)
+            dW = generator.normal(scale = np.sqrt(dt), size = steps)
 
             return np.cumsum(np.concatenate(([self.x0], dW)))
 
         else: # if rho is defined (including rho = 0), the output will be a 2-dimensional Brownian motion
 
-            Z = rng.normal(scale = np.sqrt(dt), size = (steps, 2)) # two independent increments per step
+            Z = generator.normal(scale = np.sqrt(dt), size = (steps, 2)) # two independent increments per step
             dW_1 = Z[:, 0]
             dW_2 = rho * Z[:, 0] + np.sqrt(1 - rho**2) * Z[:, 1] # entangle the second with the first to get correlation rho
 

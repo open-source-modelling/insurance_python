@@ -6,7 +6,7 @@ from typing import Optional
 
 import numpy as np
 
-from .._random import as_generator
+from .._random import RNGLike, as_generator
 
 __all__ = ["SSA"]
 
@@ -108,11 +108,11 @@ class SSA:
     ((1, 64), (2, 4), (50, 4))
     """
 
-    def __init__(self, x: np.ndarray, L0: Optional[int], rng=None):
+    def __init__(self, x: np.ndarray, L0: Optional[int], rng: RNGLike = None):
     
         # Random numbers for the residual bootstrap of forecast (None, an integer seed or a numpy.random.Generator;
         # None uses NumPy's global random state, so np.random.seed still works)
-        self.rng = as_generator(rng)
+        self.generator = as_generator(rng)
         if not isinstance(x, np.ndarray):
             raise TypeError(f"Expected input to be a numpy.ndarray, but got {type(x).__name__}")
 
@@ -416,7 +416,7 @@ class SSA:
         
         ols_res = (xt - np.hstack((np.ones((z_len, 1)), zt)) @ beta).flatten()
         # True bootstrapping
-        random_indices = self.rng.integers(0, z_len, size=(m, z_len))
+        random_indices = self.generator.integers(0, z_len, size=(m, z_len))
         R = ols_res[random_indices]
         Rz = R + np.tile(z, (m, 1))
         return Rz
@@ -745,7 +745,7 @@ class SSA:
         # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning,
         # which is meant for an L0 that the user chose
         L0 = min(self.L, numInSamp // 2)
-        tmpSSA = SSA(inX, L0, rng=self.rng)
+        tmpSSA = SSA(inX, L0, rng=self.generator)
 
         [ft, max_r0] = tmpSSA.checkMaxSingularValues()
 
@@ -833,7 +833,7 @@ class SSA:
         outErr = np.zeros((numTest,1))
 
         for ii in range(0, numTest):
-            tmpSSA = SSA(inX, int(array_test[ii,0]), rng=self.rng)
+            tmpSSA = SSA(inX, int(array_test[ii,0]), rng=self.generator)
         
             # In-sample reconstruction error
             tmpX_in = tmpSSA.reconstruction(r0)
@@ -915,7 +915,7 @@ class SSA:
             inX = self.x[:, :inSampObs] + self.mX
             outX = self.x[:, inSampObs:]
             # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning
-            mySSA = SSA(inX, min(self.L, inSampObs // 2), rng=self.rng)
+            mySSA = SSA(inX, min(self.L, inSampObs // 2), rng=self.generator)
             # SSA forecasting
             [xF_SSA, _, _] = mySSA.forecast(r0, outSampObs, num_samp=None) # bootstrap intervals are not needed here
             xF_SSA = xF_SSA[:,inSampObs:]

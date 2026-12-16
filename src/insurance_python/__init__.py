@@ -1,4 +1,5 @@
 """Actuarial models in Python."""
+from typing import TYPE_CHECKING
 
 __version__ = "1.1.0.dev0"
 
@@ -73,10 +74,13 @@ _DEPRECATED_NAMES = {
 }
 
 
-def __getattr__(name):
-    # Called only for names the package does not define, such as the old names above
-    if name in _DEPRECATED_NAMES:
-        from importlib import import_module
+# Hidden from type checkers, so that they flag the old names (and misspelt ones) instead of accepting any name
+if not TYPE_CHECKING:
 
-        return getattr(import_module(f".{_DEPRECATED_NAMES[name]}", __name__), name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    def __getattr__(name):
+        # Called only for names the package does not define, such as the old names above
+        if name in _DEPRECATED_NAMES:
+            from importlib import import_module
+
+            return getattr(import_module(f".{_DEPRECATED_NAMES[name]}", __name__), name)
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

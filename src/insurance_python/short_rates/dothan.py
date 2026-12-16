@@ -3,12 +3,12 @@
 import numpy as np
 import pandas as pd
 
-from .._random import as_generator
+from .._random import RNGLike, as_generator
 from .._deprecation import deprecated_alias
 
 __all__ = ["simulate_dothan_one_factor"]
 
-def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
+def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate a path of the short rate with the one-factor Dothan model.
 
@@ -59,7 +59,7 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     1.5        0.026762
     2.0        0.013365
     """
-    rng = as_generator(rng)
+    generator = as_generator(rng)
     if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
         raise ValueError("T and dt must be positive numbers")
     steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
@@ -74,7 +74,7 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     for t in range(1,N):
         # Exact step of the geometric Brownian motion: lognormal with mean r[t-1] * exp(-a*delta_t) and
         # variance mean^2 * (exp(sigma^2*delta_t) - 1), the same moments as before but never negative
-        r[t] = r[t-1] * np.exp((-a - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*rng.normal(loc = 0,scale = 1))
+        r[t] = r[t-1] * np.exp((-a - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*generator.normal(loc = 0,scale = 1))
 
     data = {'Time' : time, 'Interest Rate' : r}
 

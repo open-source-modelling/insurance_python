@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .._random import as_generator
+from .._random import RNGLike, as_generator
 from ..short_rates.vasicek import simulate_vasicek_two_factor
 
 __all__ = ["ZeroCouponBond"]
@@ -36,7 +36,7 @@ class ZeroCouponBond():
             raise ValueError("The maturity of the bond must be positive")
         self._T = maturity
 
-    def price(self, r0, a, b, sigma, rho, T, dt, nScen, rng=None):
+    def price(self, r0, a, b, sigma, rho, T, dt, nScen, rng: RNGLike = None) -> float:
         """
         Monte Carlo price of the bond.
 
@@ -76,7 +76,7 @@ class ZeroCouponBond():
         slightly (about 0.4% for a 5-year bond with ``dt = 0.5``). Use a smaller ``dt`` when the price needs to be
         accurate.
         """
-        rng = as_generator(rng)
+        generator = as_generator(rng)
         if isinstance(nScen, bool) or not isinstance(nScen, (int, np.integer)): # the number of scenarios sizes an array
             raise TypeError("nScen must be an integer")
         if nScen < 1: # the mean of no scenarios would be NaN, returned with only a NumPy warning
@@ -91,7 +91,7 @@ class ZeroCouponBond():
 
         discount_factors = np.zeros(nScen)
         for i in range(nScen):
-            simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt, rng=rng)
+            simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt, rng=generator)
             # The bond pays a nominal amount, so it is discounted with the nominal rate up to its maturity
             nominal_rate = simulation['Nominal Interest Rate'].values[:steps_to_maturity + 1]
             time = simulation.index.values[:steps_to_maturity + 1]

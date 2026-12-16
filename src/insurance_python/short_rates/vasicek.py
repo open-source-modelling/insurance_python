@@ -5,13 +5,13 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
-from .._random import as_generator
+from .._random import RNGLike, as_generator
 from .._deprecation import deprecated_alias
 from ..simulation.brownian import BrownianMotion
 
 __all__ = ["simulate_vasicek_one_factor", "simulate_vasicek_two_factor"]
 
-def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.1, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
+def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.1, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate a path of the short rate with the one-factor Vasicek model.
 
@@ -97,7 +97,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     return interest_rate_simulation
 
 
-def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[float] = (1.0, 1.0), b: Sequence[float] = (0.1, 0.1), sigma: Sequence[float] = (0.2, 0.2), rho: float = 0.5, T: float = 52, dt: float = 0.1, rng=None) -> pd.DataFrame:
+def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[float] = (1.0, 1.0), b: Sequence[float] = (0.1, 0.1), sigma: Sequence[float] = (0.2, 0.2), rho: float = 0.5, T: float = 52, dt: float = 0.1, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate the real and nominal short rate with a two-factor Vasicek model.
 
