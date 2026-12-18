@@ -1,5 +1,5 @@
 """Time series analysis."""
 
-from .ssa import SSA
+from .ssa import SSA, SSAForecast
 
-__all__ = ["SSA"]
+__all__ = ["SSA", "SSAForecast"]

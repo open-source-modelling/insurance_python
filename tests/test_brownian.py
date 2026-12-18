@@ -83,14 +83,15 @@ def test_docstring_example_is_unchanged():
 def test_wiener_increment_variance_is_dt(dt):
     rng = np.random.default_rng(0)
     W = BrownianMotion().generate_wiener_process(T=2000*dt, dt=dt, rng=rng)
-    assert np.var(np.diff(W)) == pytest.approx(dt, rel=0.1)
+    assert np.var(np.diff(W["W"])) == pytest.approx(dt, rel=0.1)
 
 # Same for both paths of the two-dimensional process, which should also have correlation rho
 def test_correlated_wiener_increments():
     rng = np.random.default_rng(0)
     dt = 0.01
     rho = 0.4
-    W_1, W_2 = BrownianMotion().generate_wiener_process(T=20000*dt, dt=dt, rho=rho, rng=rng)
+    W = BrownianMotion().generate_wiener_process(T=20000*dt, dt=dt, rho=rho, rng=rng)
+    W_1, W_2 = W["W1"], W["W2"]
     dW_1, dW_2 = np.diff(W_1), np.diff(W_2)
     assert np.var(dW_1) == pytest.approx(dt, rel=0.05)
     assert np.var(dW_2) == pytest.approx(dt, rel=0.05)
@@ -100,12 +101,36 @@ def test_correlated_wiener_increments():
 # which is T, and showed paths one point short of the time grid 0, 0.5, ..., 3
 def test_generate_wiener_process_documented_example():
     np.random.seed(0)
-    W_1, W_2 = BrownianMotion(0).generate_wiener_process(3, 0.5, 0.4)
+    W = BrownianMotion(0).generate_wiener_process(3, 0.5, 0.4)
+    W_1, W_2 = W["W1"], W["W2"]
     assert np.allclose(W_1, [0., 1.24737338, 1.93944564, 3.26000856, 3.93182252, 3.85883577, 3.96068996])
     assert np.allclose(W_2, [0., 0.75828086, 2.48737454, 2.38225126, 2.55288616, 2.7897897, 3.77300833])
 
 # The paths start at x0, also for x0 different from 0
 def test_paths_start_at_x0():
-    W = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1)
-    W_1, W_2 = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1, 0.4)
-    assert len(W) == 11 and W[0] == 0.7 and W_1[0] == 0.7 and W_2[0] == 0.7
+    W = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1)["W"]
+    W2D = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1, 0.4)
+    W_1, W_2 = W2D["W1"], W2D["W2"]
+    assert len(W) == 11 and W.iloc[0] == 0.7 and W_1.iloc[0] == 0.7 and W_2.iloc[0] == 0.7
+
+# generate_wiener_process used to return an array without rho and a list of two arrays with rho.
+# It now always returns a DataFrame indexed by "Time", like the other simulators
+def test_wiener_process_returns_dataframe_indexed_by_time():
+    W = BrownianMotion(x0=0.3).generate_wiener_process(2, 0.5, rng=0)
+    assert list(W.columns) == ["W"]
+    assert W.index.name == "Time"
+    assert np.allclose(W.index.values, [0, 0.5, 1, 1.5, 2])
+    assert W["W"].iloc[0] == 0.3
+    W2 = BrownianMotion(x0=0.3).generate_wiener_process(2, 0.5, 0.4, rng=0)
+    assert list(W2.columns) == ["W1", "W2"]
+    assert W2.index.name == "Time"
+    assert np.allclose(W2.index.values, W.index.values)
+    assert (W2.iloc[0] == 0.3).all()
+
+# The values are the same as before the change to a DataFrame
+def test_wiener_process_values_are_unchanged():
+    W = BrownianMotion(x0=0).generate_wiener_process(2, 0.5, rng=0)
+    assert np.allclose(W["W"], [0., 0.08890469, -0.00450755, 0.44833965, 0.52251523])
+    W2 = BrownianMotion(x0=0).generate_wiener_process(2, 0.5, 0.4, rng=0)
+    assert np.allclose(W2["W1"], [0., 0.08890469, 0.54175189, 0.16297644, 1.08504372])
+    assert np.allclose(W2["W2"], [0., -0.05005186, 0.19907007, 0.28190027, 1.26450579])

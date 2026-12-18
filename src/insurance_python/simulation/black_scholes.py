@@ -33,7 +33,8 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     Returns
     -------
     pandas.DataFrame
-        One column, ``"Simulation"``, indexed by time from 0 to ``T`` in steps of ``dt``.
+        One column, ``"Price"``, indexed by ``"Time"`` from 0 to ``T`` in steps of ``dt``, like the short-rate
+        simulators.
 
     Raises
     ------
@@ -50,12 +51,13 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
 
     >>> from insurance_python import simulate_black_scholes
     >>> simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=1)
-         Simulation
-    0.0  100.000000
-    0.5  107.875703
-    1.0  128.736952
-    1.5  138.430374
-    2.0  105.259222
+               Price
+    Time
+    0.0   100.000000
+    0.5   107.875703
+    1.0   128.736952
+    1.5   138.430374
+    2.0   105.259222
     """
     generator = as_generator(rng)
     if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
@@ -75,5 +77,5 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     # Compute the cumulative product for the price path
     price_path = S0 * np.exp(np.insert(np.cumsum(increments), 0, 0))
     
-    # Convert to DataFrame with a single column for the simulated path
-    return pd.DataFrame(price_path, index=time, columns=['Simulation'])
+    # One column for the simulated path, indexed by time like the short-rate simulators
+    return pd.DataFrame({'Price': price_path}, index=pd.Index(time, name='Time'))

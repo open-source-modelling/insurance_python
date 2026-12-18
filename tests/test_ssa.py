@@ -71,7 +71,7 @@ def test_crossval_L0_does_not_add_mean_twice():
 # The plotted forecast mean is the mean of the bootstrap samples
 def test_fan_chart_mean(series):
     s = SSA(series, 24, rng=1)
-    xM, xCi, xSamp = s.forecast(3, 12, n_samples=50, plot=True)
+    xSamp = s.forecast(3, 12, n_samples=50, plot=True).samples
     line = [ln for ln in plt.gca().get_lines() if ln.get_label() == "Forecast Mean"][0]
     assert np.allclose(line.get_ydata(), xSamp.mean(axis=0))
 
@@ -88,11 +88,11 @@ def test_singular_value_contribution_uses_squares(series):
 def test_backtest(series, q):
     s = SSA(series, 24)
     testRMSE, xF = s.backtest(3, np.array(q))
-    assert testRMSE.shape == (2, 2)
-    assert xF.shape == (24, 2)
+    assert testRMSE.shape == (2,)
+    assert xF.shape == (24,)
     inX = series[:96]
-    xM, _, _ = SSA(inX, 24).forecast(3, 24, n_samples=None)
-    assert np.allclose(xF[:, 0], xM[0, 96:])
+    xF_96 = SSA(inX, 24).forecast(3, 24, n_samples=None).forecast
+    assert np.allclose(xF, xF_96)
 
 # Plot labels describe what is plotted: the in-sample L actually used, and which eigen-triples were used
 def test_crossval_plot_titles(series):
@@ -160,8 +160,8 @@ def test_eigen_triple_index_L_raises(series):
 def test_eigen_triple_index_L_minus_1_is_accepted(series):
     s = SSA(series, 24)
     for r0 in [np.array([0, 1, 23]), np.arange(24), 24]:
-        xM, _, _ = s.forecast(r0, 5, n_samples=None)
-        assert np.all(np.isfinite(xM))
+        result = s.forecast(r0, 5, n_samples=None)
+        assert np.all(np.isfinite(result.fitted)) and np.all(np.isfinite(result.forecast))
     assert np.allclose(s.reconstruction(np.arange(24)), s.reconstruction(24))
 
 # forecastRecursive refuses a basis that (almost) contains the last unit vector e_(L+1): nu2 is then (almost) 1 and the
@@ -187,21 +187,21 @@ def test_scalar_r0_above_L_message(series):
     assert message.endswith("Got 25")
 
 # With M = 0 the bootstrap output used to keep every column (xSamp[:, -0:] is the whole array), so the "forecast intervals"
-# covered the history. Now there is no forecast: xM is the reconstruction and xCi and xSamp have no columns
+# covered the history. Now there is no forecast: fitted is the reconstruction and the forecast, bounds and samples are empty
 def test_forecast_with_zero_steps(series):
     s = SSA(series, 24, rng=0)
-    xM, xCi, xSamp = s.forecast(3, 0, n_samples=5)
-    assert np.allclose(xM, s.reconstruction(3))
-    assert xCi.shape == (2, 0) and xSamp.shape == (5, 0)
-    xM, xCi, xSamp = s.forecast(3, 0, n_samples=None)
-    assert np.allclose(xM, s.reconstruction(3)) and xCi is None and xSamp is None
+    fitted, forecast, lower, upper, samples = s.forecast(3, 0, n_samples=5)
+    assert np.allclose(fitted, s.reconstruction(3)) and forecast.shape == (0,)
+    assert lower.shape == (0,) and upper.shape == (0,) and samples.shape == (5, 0)
+    fitted, forecast, lower, upper, samples = s.forecast(3, 0, n_samples=None)
+    assert np.allclose(fitted, s.reconstruction(3)) and lower is None and upper is None and samples is None
 
 # The bootstrap output has M columns, also for M = 1
 @pytest.mark.parametrize("M", [1, 7])
 def test_forecast_bootstrap_has_M_columns(series, M):
     s = SSA(series, 24, rng=0)
-    xM, xCi, xSamp = s.forecast(3, M, n_samples=5)
-    assert xM.shape == (1, series.size + M) and xCi.shape == (2, M) and xSamp.shape == (5, M)
+    fitted, forecast, lower, upper, samples = s.forecast(3, M, n_samples=5)
+    assert fitted.shape == (series.size,) and forecast.shape == lower.shape == upper.shape == (M,) and samples.shape == (5, M)
 
 # A negative or non-integer M used to fail with unrelated NumPy errors
 @pytest.mark.parametrize("M", [-1, 2.5, 3.0, None, True])
@@ -286,8 +286,8 @@ def test_crossval_r0_and_backtest_do_not_warn(series):
         s.crossval_r0(0.9, 5)
         _, xF = s.backtest(3, np.array([0.9, 0.8]))
     # The 80% in-sample part has 96 observations, so its L is reduced to 48
-    xM, _, _ = SSA(series[:96], 48).forecast(3, 24, n_samples=None)
-    assert np.allclose(xF[:, 0], xM[0, 96:])
+    xF_96 = SSA(series[:96], 48).forecast(3, 24, n_samples=None).forecast
+    assert np.allclose(xF, xF_96)
 
 # The methods used to draw a plot by default and call plt.show(), which blocks a script until the window is closed.
 # Now they compute without plotting by default, and plotting never calls plt.show()
@@ -340,3 +340,48 @@ def test_plot_is_keyword_only(series):
 def test_unknown_plot_kind_raises(series):
     with pytest.raises(ValueError, match="Available kinds"):
         SSA(series, 24).plotSingularValues(10, "pie")
+
+
+# reconstruction used to return a (1, N) row vector. It now returns a 1-dimensional array with one value per observation
+def test_reconstruction_is_one_dimensional(series):
+    s = SSA(series, 24)
+    assert s.reconstruction(3).shape == (series.size,)
+    assert s.reconstruction([0, 2]).shape == (series.size,)
+
+# forecast used to return a tuple (xM, xCi, xSamp): a (1, N + M) row vector and a (2, M) interval with the upper
+# bound first. It now returns a named tuple with 1-dimensional fitted values, forecasts and bounds
+def test_forecast_returns_named_result(series):
+    from insurance_python import SSAForecast
+    s = SSA(series, 24, rng=0)
+    result = s.forecast(3, 12, n_samples=50)
+    assert isinstance(result, SSAForecast)
+    assert result._fields == ("fitted", "forecast", "lower", "upper", "samples")
+    assert result.fitted.shape == (series.size,) and result.forecast.shape == (12,)
+    assert result.lower.shape == result.upper.shape == (12,) and result.samples.shape == (50, 12)
+    assert np.all(result.lower <= result.upper)
+    assert np.allclose(result.lower, np.percentile(result.samples, 2.5, axis=0))
+    assert np.allclose(result.upper, np.percentile(result.samples, 97.5, axis=0))
+    assert np.allclose(result.fitted, s.reconstruction(3))
+
+# The point forecast does not depend on the bootstrap
+def test_forecast_without_bootstrap_matches_with_bootstrap(series):
+    with_bootstrap = SSA(series, 24, rng=0).forecast(3, 12, n_samples=20)
+    without = SSA(series, 24, rng=0).forecast(3, 12, n_samples=None)
+    assert np.allclose(with_bootstrap.forecast, without.forecast)
+    assert np.allclose(with_bootstrap.fitted, without.fitted)
+    assert without.lower is None and without.upper is None and without.samples is None
+
+# The cross-validations used to return a NumPy integer and a 1-element array. They now return an int and a float
+def test_crossval_returns_plain_numbers(series):
+    s = SSA(series, 24)
+    best_r0, rmse_r = s.crossval_r0(0.9, 5)
+    best_L0, rmse_L = s.crossval_L0(3, 0.9, 5)
+    assert type(best_r0) is int and type(rmse_r) is float
+    assert type(best_L0) is int and type(rmse_L) is float
+
+# backtest used to return two-column arrays whose second column was always zero. It now returns 1-dimensional arrays
+def test_backtest_returns_one_dimensional_arrays(series):
+    s = SSA(series, 24)
+    testRMSE, xF = s.backtest(3, [0.9, 0.8, 0.7])
+    assert testRMSE.shape == (3,) and np.all(testRMSE > 0)
+    assert xF.shape == (series.size - int(np.floor(0.7 * series.size)),)

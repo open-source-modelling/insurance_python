@@ -6,7 +6,7 @@ from insurance_python import BrownianMotion, ZeroCouponBond, simulate_vasicek_tw
 def test_zero_correlation_gives_two_paths():
     rng = np.random.default_rng(0)
     W = BrownianMotion().generate_wiener_process(T=1, dt=0.01, rho=0.0, rng=rng)
-    assert len(W) == 2
+    assert list(W.columns) == ["W1", "W2"]
     out = simulate_vasicek_two_factor(rho=0.0, rng=rng)
     assert out.shape[1] == 2
 

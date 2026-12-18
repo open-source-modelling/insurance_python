@@ -183,8 +183,8 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     wiener_process = BrownianMotion().generate_wiener_process(T, dt, rho_noise, rng=generator) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
 
     # The increments of the Brownian motions have variance delta_t; rescaling them gives the exact noise of each process
-    noise_e = sigma_e * np.sqrt(var_e / delta_t) * np.diff(wiener_process[0])
-    noise_s = sigma_s * np.sqrt(var_s / delta_t) * np.diff(wiener_process[1])
+    noise_e = sigma_e * np.sqrt(var_e / delta_t) * np.diff(wiener_process['W1'].to_numpy())
+    noise_s = sigma_s * np.sqrt(var_s / delta_t) * np.diff(wiener_process['W2'].to_numpy())
 
     r_e, s = np.ones(N) * r0[0], np.ones(N) * r0[1]
 

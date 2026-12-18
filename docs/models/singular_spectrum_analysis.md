@@ -34,17 +34,21 @@ t = np.arange(120)
 x = t / 40 + np.sin(2 * np.pi * t / 12) + np.random.default_rng(0).normal(0, 0.2, t.size)
 
 ssa = SSA(x, 36, rng=1)
-trend_and_cycle = ssa.reconstruction(3)                    # signal from the 3 leading eigen-triples
-xM, xCi, xSamp = ssa.forecast(3, 12, n_samples=200)          # 12 periods ahead, with bootstrap intervals
-print(xM[0, -12:].round(2))                                 # the forecasts
-print(xCi.round(2))                                         # 97.5% and 2.5% bounds
+trend_and_cycle = ssa.reconstruction(3)        # signal from the 3 leading eigen-triples, shape (120,)
+result = ssa.forecast(3, 12, n_samples=200)     # 12 periods ahead, with bootstrap intervals
+print(result.forecast.round(2))                 # the forecasts
+print(result.lower.round(2))                    # 2.5% bound
+print(result.upper.round(2))                    # 97.5% bound
 ```
 
 ```text
 [1.99 2.5  2.95 3.21 3.22 2.97 2.55 2.05 1.61 1.34 1.32 1.55]
-[[2.02 2.56 3.   3.29 3.29 3.   2.57 2.02 1.55 1.26 1.25 1.52]
- [1.65 2.17 2.63 2.88 2.84 2.57 2.11 1.57 1.15 0.86 0.86 1.12]]
+[1.65 2.17 2.63 2.88 2.84 2.57 2.11 1.57 1.15 0.86 0.86 1.12]
+[2.02 2.56 3.   3.29 3.29 3.   2.57 2.02 1.55 1.26 1.25 1.52]
 ```
+
+`forecast` returns an [`SSAForecast`][insurance_python.SSAForecast] named tuple with the fields `fitted`, `forecast`,
+`lower`, `upper` and `samples`.
 
 The notebook [`examples/singular_spectrum_analysis/SSA_Example.ipynb`](https://github.com/open-source-modelling/insurance_python/tree/main/examples/singular_spectrum_analysis)
 walks through every method, and `SSA_Example.pdf` next to it is a printed copy.

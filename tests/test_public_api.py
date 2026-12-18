@@ -4,6 +4,7 @@ import sys
 import warnings
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import insurance_python
@@ -79,3 +80,20 @@ def test_import_does_not_need_plotting_libraries():
         "    raise AssertionError('expected ImportError')\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+# Every simulator returns a DataFrame indexed by "Time" from 0 to T
+@pytest.mark.parametrize("simulate", [
+    lambda: insurance_python.simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=0),
+    lambda: insurance_python.BrownianMotion().generate_wiener_process(2, 0.5, rng=0),
+    lambda: insurance_python.BrownianMotion().generate_wiener_process(2, 0.5, 0.4, rng=0),
+    lambda: insurance_python.simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 2, 0.5, rng=0),
+    lambda: insurance_python.simulate_vasicek_two_factor(T=2, dt=0.5, rng=0),
+    lambda: insurance_python.simulate_dothan_one_factor(0.1, 1.0, 0.2, 2, 0.5, rng=0),
+    lambda: insurance_python.simulate_hull_white_one_factor(0.1, 0.01, np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]), rng=0),
+])
+def test_simulators_return_dataframe_indexed_by_time(simulate):
+    out = simulate()
+    assert isinstance(out, pd.DataFrame)
+    assert out.index.name == "Time"
+    assert out.index[-1] == pytest.approx(2)

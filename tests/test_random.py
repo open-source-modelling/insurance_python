@@ -9,14 +9,14 @@ import insurance_python as ip
 CALLS = {
     "simulate_black_scholes": lambda rng: ip.simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=rng).values,
     "correlated_brownian_motion": lambda rng: ip.correlated_brownian_motion([1, 2], np.array([[1, 0.8], [0.8, 3]]), 5, rng=rng),
-    "BrownianMotion.generate_wiener_process": lambda rng: np.array(ip.BrownianMotion().generate_wiener_process(1, 0.1, 0.4, rng=rng)),
+    "BrownianMotion.generate_wiener_process": lambda rng: ip.BrownianMotion().generate_wiener_process(1, 0.1, 0.4, rng=rng).values,
     "simulate_vasicek_one_factor": lambda rng: ip.simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 2, 0.5, rng=rng).values,
     "simulate_vasicek_two_factor": lambda rng: ip.simulate_vasicek_two_factor(T=2, dt=0.5, rng=rng).values,
     "simulate_hull_white_one_factor": lambda rng: ip.simulate_hull_white_one_factor(0.1, 0.01, np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]), rng=rng).values,
     "simulate_dothan_one_factor": lambda rng: ip.simulate_dothan_one_factor(0.1, 1.0, 0.2, 2, 0.5, rng=rng).values,
     "stationary_bootstrap": lambda rng: ip.stationary_bootstrap(np.arange(10.0), 3.0, 20, rng=rng),
     "ZeroCouponBond.price": lambda rng: np.array([ip.ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.05, 0.04], 0.5, 1, 0.1, 5, rng=rng)]),
-    "SSA.forecast": lambda rng: ip.SSA(np.sin(np.arange(60) / 3) + np.arange(60) / 30, 12, rng=rng).forecast(2, 3, n_samples=10)[2],
+    "SSA.forecast": lambda rng: ip.SSA(np.sin(np.arange(60) / 3) + np.arange(60) / 30, 12, rng=rng).forecast(2, 3, n_samples=10).samples,
 }
 
 

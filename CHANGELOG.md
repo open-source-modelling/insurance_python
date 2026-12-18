@@ -26,6 +26,7 @@ The models are now one installable Python package, `insurance-python`, imported 
 - `sw_curve(maturities, rates, target_maturities, *, ufr, alpha=None)`: the Smith-Wilson rates in one call. Without
   `alpha` it calibrates alpha first with `calibrate_alpha` and its EIOPA defaults.
 - `NSSParams`, the named tuple of the six Nelson-Siegel-Svensson parameters that `nss_fit` returns.
+- `SSAForecast`, the named tuple that `SSA.forecast` returns.
 - `simulate_vasicek_two_factor` as a function of its own; it used to be a method of `BrownianMotion`.
 - A documentation site, <https://open-source-modelling.github.io/insurance_python/>, built with MkDocs from the
   `docs` folder and the docstrings.
@@ -72,6 +73,20 @@ The models are now one installable Python package, `insurance-python`, imported 
 - `nss_fit(maturities, rates, *, start=None)` takes the data first and an optional starting point, instead of six
   starting values before the data. Without `start` it chooses one from the data and tries several shape parameters.
   It returns an `NSSParams` named tuple instead of an array; `nss_curve(maturities, *params)` still works.
+- Return formats follow one convention. Simulators return a pandas DataFrame indexed by `"Time"`, and `SSA` returns
+  1-dimensional arrays and plain numbers:
+
+  | Function or method | Before | Now |
+  |---|---|---|
+  | `simulate_black_scholes` | column `"Simulation"`, unnamed index | column `"Price"`, index `"Time"` |
+  | `BrownianMotion.generate_wiener_process` | an array, or a list of two arrays with `rho` | a DataFrame indexed by `"Time"` with column `"W"`, or `"W1"` and `"W2"` with `rho` |
+  | `SSA.reconstruction` | a (1, N) row vector | shape (N,) |
+  | `SSA.forecast` | a tuple `(xM, xCi, xSamp)`: a (1, N + M) row vector, a (2, M) interval with the upper bound first, the samples | an `SSAForecast` named tuple `(fitted, forecast, lower, upper, samples)` with 1-dimensional `fitted` (N,), `forecast`, `lower` and `upper` (M,) |
+  | `SSA.crossval_r0`, `SSA.crossval_L0` | a NumPy integer and a 1-element array | an `int` and a `float` |
+  | `SSA.backtest` | two-column arrays whose second column was always zero | 1-dimensional arrays |
+
+  Unpacking the two Brownian motions as `W_1, W_2 = generate_wiener_process(...)` now gives the column names; use
+  `W["W1"]` and `W["W2"]`.
 - `SSA` no longer imports matplotlib and seaborn when the package is imported. They are imported when a plot is
   drawn; if they are missing, the error says to run `pip install insurance-python[plot]`.
 - Example scripts, notebooks and data files moved to `examples/<model>/` and are not part of the installed

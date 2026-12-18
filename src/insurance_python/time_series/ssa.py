@@ -2,14 +2,34 @@
 
 import importlib
 import warnings
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
 
 from .._random import RNGLike, as_generator
 
-__all__ = ["SSA"]
+__all__ = ["SSA", "SSAForecast"]
+
+
+class SSAForecast(NamedTuple):
+    """
+    Result of [`SSA.forecast`][insurance_python.SSA.forecast].
+
+    Every array is 1-dimensional except ``samples``. The fields can be read by name (``result.forecast``) or the
+    result can be unpacked like a tuple.
+    """
+
+    fitted: np.ndarray
+    """The reconstructed signal at the N observed periods, shape (N,), with the mean added back."""
+    forecast: np.ndarray
+    """The M forecasts, shape (M,)."""
+    lower: np.ndarray | None
+    """The 2.5th percentile of the bootstrap forecasts, shape (M,), or None without bootstrap."""
+    upper: np.ndarray | None
+    """The 97.5th percentile of the bootstrap forecasts, shape (M,), or None without bootstrap."""
+    samples: np.ndarray | None
+    """The forecast of each bootstrap sample, shape (n_samples, M), or None without bootstrap."""
 
 class _OptionalModule:
     """Import a plotting library the first time it is used, so the package works without it."""
@@ -104,11 +124,11 @@ class SSA:
     >>> from insurance_python import SSA
     >>> x = np.sin(np.arange(60) * 2 * np.pi / 12) + np.arange(60) / 30
     >>> ssa = SSA(x, 24, rng=0)
-    >>> print(ssa.reconstruction(3)[0, :4].round(4))
+    >>> print(ssa.reconstruction(3)[:4].round(4))
     [0.4768 0.9367 1.2629 1.3665]
-    >>> xM, xCi, xSamp = ssa.forecast(3, 4, n_samples=50)
-    >>> xM.shape, xCi.shape, xSamp.shape
-    ((1, 64), (2, 4), (50, 4))
+    >>> result = ssa.forecast(3, 4, n_samples=50)
+    >>> result.fitted.shape, result.forecast.shape, result.lower.shape, result.samples.shape
+    ((60,), (4,), (4,), (50, 4))
     """
 
     def __init__(self, x: npt.ArrayLike, lags: int | None, rng: RNGLike = None)-> None:
@@ -249,7 +269,7 @@ class SSA:
         Returns
         -------
         numpy.ndarray
-            The reconstructed series, a (1, N) row vector, with the mean added back.
+            The reconstructed series, shape (N,), with the mean added back.
         """
         r = self.validateR0(r0)
         Sr = np.diag(self.S)
@@ -257,7 +277,7 @@ class SSA:
         y = self.U[:,r.flatten()] @ Sr @ self.V[:,r.flatten()].transpose()
         y = self.hankelization(y)     
         y = y + self.mX
-        return np.asarray(y)
+        return np.asarray(y).ravel()
     
     def validateR0(self, r0: npt.ArrayLike)-> np.ndarray:
         """
@@ -410,8 +430,8 @@ class SSA:
             An (m, N) array, one bootstrap copy per row.
         """
         z = self.reconstruction(r)
-        z_len = np.max(z.shape)
-        zt = z.transpose()  # Reshape to column vector
+        z_len = z.size
+        zt = z[:, np.newaxis]  # Reshape to column vector
         xt = (self.x + self.mX).transpose()  # Reshape to column vector
         
         # Compute residuals using OLS
@@ -424,7 +444,7 @@ class SSA:
         Rz = R + np.tile(z, (m, 1))
         return np.asarray(Rz)
 
-    def forecast(self, r0:npt.ArrayLike, M:int, n_samples:int | None=100, *, plot: bool = False)-> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+    def forecast(self, r0:npt.ArrayLike, M:int, n_samples:int | None=100, *, plot: bool = False)-> SSAForecast:
         """
         Forecast the signal with the recursive SSA algorithm.
 
@@ -435,8 +455,8 @@ class SSA:
             indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
             count.
         M : int
-            Number of periods to forecast. With ``M = 0`` there is no forecast: ``xM`` is the reconstructed signal and
-            ``xCi`` and ``xSamp`` have no columns.
+            Number of periods to forecast. With ``M = 0`` there is no forecast: ``forecast``, ``lower`` and ``upper``
+            are empty and ``samples`` has no columns.
         n_samples : int or None, default 100
             Number of bootstrap samples for the confidence intervals. None skips the bootstrap.
         plot : bool, default False
@@ -446,12 +466,10 @@ class SSA:
 
         Returns
         -------
-        xM : numpy.ndarray
-            A (1, N + M) row vector: the reconstructed signal followed by the M forecasts.
-        xCi : numpy.ndarray or None
-            A (2, M) array with the 97.5th and 2.5th percentiles of the bootstrap forecasts, or None without bootstrap.
-        xSamp : numpy.ndarray or None
-            A (n_samples, M) array with the forecast of each bootstrap sample, or None without bootstrap.
+        SSAForecast
+            A named tuple ``(fitted, forecast, lower, upper, samples)``: the reconstructed signal (N,), the M
+            forecasts (M,), the 2.5th and 97.5th percentiles of the bootstrap forecasts (M,) and the forecast of each
+            bootstrap sample (n_samples, M). Without bootstrap ``lower``, ``upper`` and ``samples`` are None.
 
         Raises
         ------
@@ -517,9 +535,9 @@ class SSA:
                 plt.legend()
                 plt.grid(True)
                 plt.tight_layout()
-            return xM, xCi, xSamp
+            return SSAForecast(xM[0, :self.N], xM[0, self.N:], xCi[1, :], xCi[0, :], xSamp)
 
-        return xM, None, None
+        return SSAForecast(xM[0, :self.N], xM[0, self.N:], None, None, None)
 
     def forecastRecursive(self, y: np.ndarray, P: np.ndarray, M: int)-> np.ndarray:
         """
@@ -728,7 +746,7 @@ class SSA:
                 print(f'Component {k} corresponds to {np.max(indices.shape)} singular vectors; scatter plot not possible.')
         return fig
 
-    def crossval_r0(self, in_sample_share:float = 0.9, n_tests:int = 100, *, plot: bool = False)-> tuple[int, np.ndarray]:
+    def crossval_r0(self, in_sample_share:float = 0.9, n_tests:int = 100, *, plot: bool = False)-> tuple[int, float]:
         """
         Choose the number of eigen-triples by cross-validation.
 
@@ -749,7 +767,7 @@ class SSA:
         -------
         best_r0 : int
             Number of eigen-triples with the lowest total RMSE.
-        best_rmse : numpy.ndarray
+        best_rmse : float
             Its total RMSE.
         """
 
@@ -776,15 +794,15 @@ class SSA:
             inErr[ii, 0] = np.sqrt(np.mean((inX - tmpX) ** 2))
         
             # Out-of-sample forecast error
-            [tmpX, _, _] = tmpSSA.forecast(int(array_test[ii, 0]), np.max(outX.shape), n_samples=None) # bootstrap intervals are not needed here
-            outErr[ii, 0]= np.sqrt(np.mean((outX - tmpX[0, numInSamp:]) ** 2))
+            tmpF = tmpSSA.forecast(int(array_test[ii, 0]), np.max(outX.shape), n_samples=None).forecast # bootstrap intervals are not needed here
+            outErr[ii, 0]= np.sqrt(np.mean((outX - tmpF) ** 2))
 
         # total error (in-sample + out-sample)
         totErr = (1 - in_sample_share) * inErr + in_sample_share * outErr
         best_idx = np.argmin(totErr)
-        best_r0 = array_test[best_idx, 0]
+        best_r0 = int(array_test[best_idx, 0])
 
-        best_rmse = totErr[best_idx]
+        best_rmse = float(totErr[best_idx, 0])
 
         if plot:
             plt.figure(figsize=(10, 5))
@@ -802,7 +820,7 @@ class SSA:
         return best_r0, best_rmse
 
 
-    def crossval_L0(self, r0:npt.ArrayLike, in_sample_share: float = 0.9, n_tests: int = 100, *, plot: bool = False)-> tuple[int, np.ndarray]:
+    def crossval_L0(self, r0:npt.ArrayLike, in_sample_share: float = 0.9, n_tests: int = 100, *, plot: bool = False)-> tuple[int, float]:
         """
         Choose the number of lags by cross-validation.
 
@@ -828,7 +846,7 @@ class SSA:
         -------
         best_L0 : int
             Number of lags with the lowest total RMSE.
-        best_rmse : numpy.ndarray
+        best_rmse : float
             Its total RMSE.
         """
 
@@ -856,14 +874,14 @@ class SSA:
             inErr[ii, 0] = np.sqrt(np.mean((inX - tmpX_in) ** 2)) # reconstruction() already adds the mean back
 
             # Out-of-sample forecast error
-            [tmpX_out, _, _] = tmpSSA.forecast(r0, np.max(outX.shape), n_samples=None) # bootstrap intervals are not needed here
-            outErr[ii, 0]= np.sqrt(np.mean((outX - (tmpX_out[0,numInSamp:])) ** 2))
+            tmpF = tmpSSA.forecast(r0, np.max(outX.shape), n_samples=None).forecast # bootstrap intervals are not needed here
+            outErr[ii, 0]= np.sqrt(np.mean((outX - tmpF) ** 2))
 
         totErr = (1 - in_sample_share) * inErr + in_sample_share * outErr
 
         best_idx = np.argmin(totErr)
-        best_L0 = array_test[best_idx,0]
-        best_rmse = totErr[best_idx]
+        best_L0 = int(array_test[best_idx,0])
+        best_rmse = float(totErr[best_idx, 0])
 
         if plot:
             plt.figure(figsize=(10, 5))
@@ -905,11 +923,9 @@ class SSA:
         Returns
         -------
         testRMSE : numpy.ndarray
-            A (len(in_sample_share), 2) array of RMSEs. Column 0 is SSA; column 1 is reserved for a residual-correction
-            model (such as SARIMA) that is not implemented yet and is filled with zeros.
+            The out-of-sample RMSE for each share in ``in_sample_share``, shape (len(in_sample_share),).
         xF : numpy.ndarray
-            The forecasts for the smallest in-sample share, with one row per out-of-sample period. Column 0 is SSA;
-            column 1 is reserved as above.
+            The forecasts for the smallest in-sample share, one per out-of-sample period.
         """
         # Validate inputs
         r0 = self.validateR0(r0)
@@ -918,11 +934,11 @@ class SSA:
             self.validateQInSample(float(q))
 
         lenqInSample = np.max(in_sample_share.shape)
-        testRMSE = np.zeros((lenqInSample, 2))
+        testRMSE = np.zeros(lenqInSample)
         numObs = self.N
         minInSamp = int(np.floor(min(in_sample_share) * numObs))
         maxOutSamp = numObs - minInSamp
-        xF = np.zeros((maxOutSamp, 2))
+        xF = np.zeros(maxOutSamp)
 
         for idx, q in enumerate(in_sample_share):
             inSampObs = int(np.floor(q * numObs))
@@ -932,11 +948,10 @@ class SSA:
             # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning
             mySSA = SSA(inX, min(self.L, inSampObs // 2), rng=self.generator)
             # SSA forecasting
-            [xF_SSA, _, _] = mySSA.forecast(r0, outSampObs, n_samples=None) # bootstrap intervals are not needed here
-            xF_SSA = xF_SSA[:,inSampObs:]
-            testRMSE[idx, 0] = np.sqrt(np.mean((outX + self.mX - xF_SSA) ** 2))
+            xF_SSA = mySSA.forecast(r0, outSampObs, n_samples=None).forecast # bootstrap intervals are not needed here
+            testRMSE[idx] = np.sqrt(np.mean((outX + self.mX - xF_SSA) ** 2))
             if outSampObs == maxOutSamp: # keep the forecast of the longest out-of-sample period
-                xF[:,0] = xF_SSA.flatten()
+                xF = xF_SSA
 
         return testRMSE, xF
 

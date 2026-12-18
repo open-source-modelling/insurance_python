@@ -10,7 +10,7 @@ from .short_rates import (
     simulate_vasicek_two_factor,
 )
 from .simulation import BrownianMotion, correlated_brownian_motion, simulate_black_scholes
-from .time_series import SSA
+from .time_series import SSA, SSAForecast
 from .yield_curves import (
     NSSParams,
     alpha_gap,
@@ -53,4 +53,5 @@ __all__ = [
     "optimal_block_length",
     # time series
     "SSA",
+    "SSAForecast",
 ]

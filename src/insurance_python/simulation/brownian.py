@@ -1,9 +1,8 @@
 """Brownian motion: correlated multi-dimensional increments and one- or two-dimensional Wiener processes."""
 
-from typing import overload
-
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 
 from .._random import RNGLike, as_generator
 
@@ -128,21 +127,19 @@ class BrownianMotion:
     --------
     >>> from insurance_python import BrownianMotion
     >>> BrownianMotion(x0=0).generate_wiener_process(2, 0.5, rng=0)
-    array([ 0.        ,  0.08890469, -0.00450755,  0.44833965,  0.52251523])
+                 W
+    Time
+    0.0   0.000000
+    0.5   0.088905
+    1.0  -0.004508
+    1.5   0.448340
+    2.0   0.522515
     """
     def __init__(self, x0: float = 0) -> None:
 
         self.x0 = float(x0)
 
-    # Without rho the result is one path, with rho a list of two. The overloads tell a type checker which one a call gets
-    @overload
-    def generate_wiener_process(self, T: float = ..., dt: float = ..., rho: None = None, rng: RNGLike = ...) -> np.ndarray: ...
-    @overload
-    def generate_wiener_process(self, T: float, dt: float, rho: float, rng: RNGLike = ...) -> list[np.ndarray]: ...
-    @overload
-    def generate_wiener_process(self, T: float = ..., dt: float = ..., *, rho: float, rng: RNGLike = ...) -> list[np.ndarray]: ...
-
-    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: float | None = None, rng: RNGLike = None) -> np.ndarray | list[np.ndarray]:
+    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: float | None = None, rng: RNGLike = None) -> pd.DataFrame:
         """
         Sample a path of one Brownian motion, or of two correlated Brownian motions.
 
@@ -163,9 +160,10 @@ class BrownianMotion:
 
         Returns
         -------
-        numpy.ndarray or list of numpy.ndarray
-            Without ``rho``, an array with the values at the times 0, ``dt``, ..., ``T``. With ``rho``, a list of two
-            such arrays, one for each Brownian motion.
+        pandas.DataFrame
+            The values at the times 0, ``dt``, ..., ``T``, indexed by ``"Time"`` like the other simulators. Without
+            ``rho`` there is one column, ``"W"``; with ``rho`` there are two, ``"W1"`` and ``"W2"``, one for each
+            Brownian motion.
 
         Raises
         ------
@@ -182,7 +180,13 @@ class BrownianMotion:
 
         >>> from insurance_python import BrownianMotion
         >>> BrownianMotion(x0=0).generate_wiener_process(2, 0.5, 0.4, rng=0)
-        [array([0.        , 0.08890469, 0.54175189, 0.16297644, 1.08504372]), array([ 0.        , -0.05005186,  0.19907007,  0.28190027,  1.26450579])]
+                    W1        W2
+        Time
+        0.0   0.000000  0.000000
+        0.5   0.088905 -0.050052
+        1.0   0.541752  0.199070
+        1.5   0.162976  0.281900
+        2.0   1.085044  1.264506
         """
         generator = as_generator(rng)
         if not dt > 0: # also rejects NaN
@@ -192,6 +196,7 @@ class BrownianMotion:
             raise ValueError("T must be a positive multiple of dt")
         if rho is not None and not -1 <= rho <= 1: # a correlation lies between -1 and 1; this also rejects NaN
             raise ValueError("rho must be a number between -1 and 1")
+        time = np.linspace(0, T, steps + 1) # the same time grid as the other simulators
         # A Brownian motion starts at x0 and adds independent normal increments with variance dt. Each path is the cumulative sum
         # of its increments, with x0 put first so that the sums are added in the same order as a step-by-step loop would add them
 
@@ -199,7 +204,9 @@ class BrownianMotion:
 
             dW = generator.normal(scale = np.sqrt(dt), size = steps)
 
-            return np.cumsum(np.concatenate(([self.x0], dW)))
+            W = np.cumsum(np.concatenate(([self.x0], dW)))
+
+            return pd.DataFrame({'W': W}, index=pd.Index(time, name='Time'))
 
         else: # if rho is defined (including rho = 0), the output will be a 2-dimensional Brownian motion
 
@@ -210,4 +217,4 @@ class BrownianMotion:
             W_1 = np.cumsum(np.concatenate(([self.x0], dW_1))) # Generate first BM
             W_2 = np.cumsum(np.concatenate(([self.x0], dW_2))) # Generate second BM
 
-            return [W_1, W_2]
+            return pd.DataFrame({'W1': W_1, 'W2': W_2}, index=pd.Index(time, name='Time'))

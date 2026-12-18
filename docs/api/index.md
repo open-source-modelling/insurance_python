@@ -10,7 +10,7 @@ The pages are generated from the docstrings in the code.
 | [Simulation](simulation.md) | `simulate_black_scholes`, `correlated_brownian_motion`, `BrownianMotion` |
 | [Pricing](pricing.md) | `ZeroCouponBond` |
 | [Resampling](resampling.md) | `stationary_bootstrap`, `optimal_block_length` |
-| [Time series](time_series.md) | `SSA` |
+| [Time series](time_series.md) | `SSA`, `SSAForecast` |
 
 ## Random numbers
 
