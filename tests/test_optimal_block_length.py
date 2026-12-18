@@ -161,3 +161,19 @@ def test_lag_cutoff_matches_reference_rule(monkeypatch):
             optimal_block_length(x)
             M = seen[0] if seen else 0
             assert M == reference_M(x), f"n={n}: M={M}, expected {reference_M(x)}"
+
+# A list used to fail with "'list' object has no attribute 'shape'". Lists and pandas Series now give the same
+# block length as the numpy array of their values
+def test_list_and_series_are_accepted():
+    import pandas as pd
+    data = np.random.default_rng(0).normal(size=60).cumsum()
+    expected = optimal_block_length(data)
+    assert optimal_block_length(list(data)) == expected
+    assert optimal_block_length(pd.Series(data, index=np.arange(100, 160))) == expected
+    assert optimal_block_length(data[:, np.newaxis]) == expected
+
+def test_nan_raises():
+    data = np.random.default_rng(0).normal(size=30)
+    data[5] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        optimal_block_length(data)

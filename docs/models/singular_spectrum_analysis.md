@@ -64,6 +64,9 @@ print(result.upper.round(2))                    # 97.5% bound
 `forecast` returns an [`SSAForecast`][insurance_python.SSAForecast] named tuple with the fields `fitted`, `forecast`,
 `lower`, `upper` and `samples`.
 
+The series `x` and the groupings `G` can be NumPy arrays, lists or pandas Series; `x` can also be a
+single-column DataFrame.
+
 The notebook [`examples/singular_spectrum_analysis/SSA_Example.ipynb`](https://github.com/open-source-modelling/insurance_python/tree/main/examples/singular_spectrum_analysis)
 walks through every method, and `SSA_Example.pdf` next to it is a printed copy.
 

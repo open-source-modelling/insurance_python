@@ -47,3 +47,33 @@ def check_time_grid(T: float, dt: float) -> int:
     if steps < 1 or not np.isclose(steps * dt, T):
         raise ValueError(f"T must be a positive multiple of dt. Got T = {T!r} and dt = {dt!r}")
     return steps
+
+
+def as_series(name: str, data: object) -> np.ndarray:
+    """
+    Turn a time series into a 1-dimensional float array, or raise an error that names it.
+
+    Accepts anything NumPy can turn into numbers: a numpy array, a list or tuple, a pandas Series, or a pandas
+    DataFrame or 2-dimensional array with one row or one column. The index of a Series is not used. The result is a
+    new array, so changing it does not change ``data``.
+
+    Raises
+    ------
+    TypeError
+        If ``data`` holds values that are not numbers, such as text that is not a number or dates.
+    ValueError
+        If ``data`` is empty, has more than one row and more than one column, or holds NaN or infinite values.
+    """
+    try:
+        values = np.array(data, dtype=float)
+    except (TypeError, ValueError) as error:
+        raise TypeError(f"{name} must hold numbers: a numpy array, list or pandas Series of numbers. {error}") from None
+    if values.ndim == 2 and 1 in values.shape: # a row or column vector, or a DataFrame with one column
+        values = values.ravel()
+    if values.ndim != 1:
+        raise ValueError(f"{name} must be one-dimensional: a vector, a list or a pandas Series. Got shape {values.shape}")
+    if values.size == 0:
+        raise ValueError(f"{name} must not be empty")
+    if not np.all(np.isfinite(values)):
+        raise ValueError(f"{name} must not contain NaN or infinite values")
+    return values

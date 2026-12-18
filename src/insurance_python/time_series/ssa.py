@@ -7,6 +7,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import numpy.typing as npt
 
+from .._checks import as_series
 from .._random import RNGLike, as_generator
 
 __all__ = ["SSA", "SSAForecast"]
@@ -79,8 +80,9 @@ class SSA:
 
     Parameters
     ----------
-    x : numpy.ndarray
-        The time series, a 1-dimensional array or a row or column vector.
+    x : array_like
+        The time series: a 1-dimensional numpy array, a list or a pandas Series (its index is not used), or a row
+        or column vector or single-column DataFrame.
     lags : int or None
         Number of lags (window length minus 1). If it is larger than half the number of observations it is
         reduced to ``N / 2`` with a warning; None sets it to ``N / 2``.
@@ -110,9 +112,9 @@ class SSA:
     Raises
     ------
     TypeError
-        If ``x`` is not a numeric numpy array, or ``lags`` is not an integer.
+        If ``x`` holds values that are not numbers, or ``lags`` is not an integer.
     ValueError
-        If ``x`` is not a vector, or ``lags`` is below 1.
+        If ``x`` is empty, not a vector, or holds NaN or infinite values, or ``lags`` is below 1.
 
     References
     ----------
@@ -141,18 +143,12 @@ class SSA:
         # Random numbers for the residual bootstrap of forecast (None, an integer seed or a numpy.random.Generator;
         # None uses NumPy's global random state, so np.random.seed still works)
         self._generator = as_generator(rng)
-        if not isinstance(x, np.ndarray):
-            raise TypeError(f"Expected input to be a numpy.ndarray, but got {type(x).__name__}")
-
-        self._check_numeric(x)
-
-        if x.ndim == 1:
-            x = x[np.newaxis, :]  # ensure row vector
-        elif x.shape[0] > x.shape[1]:
-            x = x.T  # transpose to row vector
+        # Lists, pandas Series and row or column vectors are accepted. as_series returns a new 1-dimensional float array
+        data = as_series("x", x)
+        x = data[np.newaxis, :]  # the internal methods work on a (1, N) row vector
 
         self.N = x.size
-        self.data = np.array(x, dtype=float).ravel() # a copy of the input as a 1-dimensional array
+        self.data = data # a copy of the input as a 1-dimensional array
 
         self.mean = np.mean(x)
         
@@ -176,33 +172,6 @@ class SSA:
         self.H = Hx
 
 
-    def _check_numeric(self, x:np.ndarray)-> bool:
-        """
-        Check that ``x`` is a numeric numpy vector.
-
-        Raises
-        ------
-        TypeError
-            If ``x`` is not a numeric numpy array.
-        ValueError
-            If ``x`` is not a 1-dimensional array or a row or column vector.
-        """
-
-        if not isinstance(x, np.ndarray) or not np.issubdtype(x.dtype, np.number):
-            raise TypeError("Array must be a numeric numpy array vector")
-
-        if x.ndim == 1:
-            return True
-
-        if x.ndim != 2:
-            raise ValueError("Array must be a numeric numpy array vector")
-
-        [n,m] = x.shape
-        if min(n,m)>1 or n == m:
-            raise ValueError("Array must be a numeric numpy array vector")
-
-        return True
-    
     def _check_lags(self, lags: int)->int:
         """
         Check the number of lags, ``lags``, and return it as an int.
@@ -350,7 +319,7 @@ class SSA:
                              f"to lie outside the space spanned by the selected left singular vectors (the eigenvectors), "
                              f"which fails when all {self.L + 1} are selected. Got {int(np.max(r0))}")
 
-    def grouping(self, G: np.ndarray, *, plot: bool = False)-> np.ndarray:
+    def grouping(self, G: npt.ArrayLike, *, plot: bool = False)-> np.ndarray:
         """
         Group eigen-triples into components.
 
@@ -360,8 +329,8 @@ class SSA:
 
         Parameters
         ----------
-        G : numpy.ndarray
-            Group number of each of the ``L + 1`` eigen-triples. The numbers must run from 1 without gaps.
+        G : array_like
+            Group number of each of the ``L + 1`` eigen-triples. The numbers must run from 1 without gaps. A numpy array, a list or a pandas Series.
         plot : bool, default False
             True also draws the components in a new figure (needs matplotlib). Keyword-only.
             In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
@@ -645,7 +614,7 @@ class SSA:
         return fig
 
 
-    def wcorrelation(self, G:np.ndarray, *, plot: bool = False)-> np.ndarray:
+    def wcorrelation(self, G: npt.ArrayLike, *, plot: bool = False)-> np.ndarray:
         """
         Weighted correlation (w-correlation) matrix of grouped components.
 
@@ -653,7 +622,7 @@ class SSA:
 
         Parameters
         ----------
-        G : numpy.ndarray
+        G : array_like
             Group number of each eigen-triple, as in [`grouping`][insurance_python.SSA.grouping].
         plot : bool, default False
             True also draws a heat map of the absolute values in a new figure (needs seaborn). Keyword-only.
@@ -695,7 +664,7 @@ class SSA:
 
         return np.asarray(C)
 
-    def plot_eigenvectors(self, G: np.ndarray) -> Any:
+    def plot_eigenvectors(self, G: npt.ArrayLike) -> Any:
         """
         Plot pairs of eigenvectors to show the periodicity of their component.
 
@@ -703,7 +672,7 @@ class SSA:
 
         Parameters
         ----------
-        G : numpy.ndarray
+        G : array_like
             Group number of each eigen-triple, as in [`grouping`][insurance_python.SSA.grouping].
 
         Returns
@@ -711,7 +680,7 @@ class SSA:
         matplotlib.figure.Figure
             The new figure. In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
         """
-        self._check_groups(G)
+        G = self._check_groups(G)
         
         len_g = np.max(G.shape)
         max_group = int(np.max(G))
@@ -985,22 +954,26 @@ class SSA:
 
         return int(n_values)
 
-    def _check_groups(self, G0: np.ndarray)-> np.ndarray:
+    def _check_groups(self, G0: npt.ArrayLike)-> np.ndarray:
         """
         Check a grouping array ``G0`` and return it.
 
         Raises
         ------
         TypeError
-            If ``G0`` is not a numpy array.
+            If ``G0`` does not hold numbers.
         ValueError
             If ``G0`` is empty, not one-dimensional, negative, has gaps, does not have ``L + 1`` elements, or assigns
             eigen-triples that do not exist to a group.
         """
         if G0 is None:
             raise ValueError("G0 must be a non-empty, positive, numeric array or number")
-        if not isinstance(G0, np.ndarray):
-            raise TypeError(f"G0 must be a numpy array. Got {type(G0).__name__}")
+        try:
+            G0 = np.asarray(G0) # lists and pandas Series are accepted too
+        except (TypeError, ValueError):
+            raise TypeError(f"G0 must be an array of group numbers. Got {type(G0).__name__}") from None
+        if not np.issubdtype(G0.dtype, np.number) or np.issubdtype(G0.dtype, np.bool_):
+            raise TypeError(f"G0 must hold group numbers. Got values of type {G0.dtype}")
         # grouping, wcorrelation and plot_eigenvectors index G0 as a 1-dimensional array
         if G0.ndim != 1:
             raise ValueError(f"G0 must be a one-dimensional array. Got an array of shape {G0.shape}")
@@ -1009,7 +982,8 @@ class SSA:
         if not self._check_positive(G0):
             raise ValueError("G0 must be a non-empty, positive, numeric array or number")
 
-        self._check_max_eigen_triples(G0)
+        # Every eigen-triple can be in a group of its own, so up to L + 1 groups: the limit of L eigen-triples is only
+        # for the recursive forecast, not for grouping
         self._check_no_gaps(G0)
 
         # G0 has L + 1 elements, but there are only U.shape[1] eigen-triples when N - L < L + 1

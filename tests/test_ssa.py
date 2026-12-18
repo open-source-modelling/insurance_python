@@ -267,8 +267,8 @@ def test_grouping_array_must_be_one_dimensional(series):
         s.grouping(G)
     with pytest.raises(ValueError, match="one-dimensional"):
         s.wcorrelation(G)
-    with pytest.raises(TypeError, match="G0 must be a numpy array"):
-        s.grouping(list(G[0]))
+    # A list used to be rejected with a TypeError; it is now accepted like an array
+    np.testing.assert_array_equal(s.grouping(list(G[0])), s.grouping(G[0]))
 
 # _check_positive used to test each row with np.all, so it missed a negative entry next to positive ones
 def test_must_be_positive_checks_every_element(series):
@@ -414,3 +414,48 @@ def test_renamed_methods(series):
         assert not hasattr(s, old), old
     best_lags, rmse = s.crossval_lags(3, 0.9, 5)
     assert SSA(series, best_lags).L == best_lags and rmse > 0
+
+# SSA used to reject anything but a numpy array, for example a pandas Series with "Expected input to be a
+# numpy.ndarray". Lists, Series and single-column DataFrames now give the same decomposition as the numpy array
+def test_list_and_pandas_input_are_accepted(series):
+    import pandas as pd
+    expected = SSA(series, 24, rng=0)
+    expected_samples = expected.forecast(3, 5, n_samples=10).samples
+    as_series = pd.Series(series, index=pd.date_range("2000-01-31", periods=series.size, freq="ME"))
+    for x in [list(series), as_series, as_series.to_frame("rate")]:
+        s = SSA(x, 24, rng=0)
+        np.testing.assert_array_equal(s.data, expected.data)
+        np.testing.assert_allclose(s.reconstruction(3), expected.reconstruction(3))
+        np.testing.assert_allclose(s.forecast(3, 5, n_samples=10).samples, expected_samples)
+
+# The groupings of grouping, wcorrelation and plot_eigenvectors can be lists or Series too
+def test_grouping_accepts_a_series(series):
+    import pandas as pd
+    s = SSA(series, 24)
+    G = np.zeros(25, dtype=int)
+    G[:4] = [1, 1, 2, 2]
+    np.testing.assert_array_equal(s.wcorrelation(pd.Series(G)), s.wcorrelation(G))
+    with pytest.raises(TypeError, match="G0 must hold group numbers"):
+        s.grouping(["a"] * 25)
+
+# A matrix, NaN or text that is not a number raise an error that names x
+def test_invalid_series_raises(series):
+    with pytest.raises(ValueError, match="x must be one-dimensional"):
+        SSA(np.ones((10, 12)), 4)
+    with pytest.raises(ValueError, match="x must not contain NaN"):
+        SSA(np.append(series, np.nan), 24)
+    with pytest.raises(TypeError, match="x must hold numbers"):
+        SSA(["a"] * 30, 4)
+
+# Every eigen-triple can be in a group of its own: L + 1 groups give the elementary components and the full
+# w-correlation matrix. This used to raise "r0 must be at most L", a limit that only applies to the forecast
+def test_one_group_per_eigen_triple(series):
+    s = SSA(series, 24)
+    G = np.arange(1, s.L + 2)
+    components = s.grouping(G)
+    assert components.shape == (s.L + 1, series.size)
+    np.testing.assert_allclose(components.sum(axis=0) + s.mean, series)
+    C = s.wcorrelation(G)
+    assert C.shape == (s.L + 1, s.L + 1)
+    np.testing.assert_allclose(np.diag(C), 1)
+    s.plot_eigenvectors(G)

@@ -49,6 +49,8 @@ print(sample)
 [0.3 0.3 0.4 0.2 0.5 0.1 0.2 0.4 0.1 0.2 0.4 0.2]
 ```
 
+`data` can also be a list, a tuple, a pandas Series or a single-column DataFrame; the result is a NumPy array.
+
 The notebook [`examples/stationary_bootstrap/Stationary Bootstrap Italian Swap Example.ipynb`](https://github.com/open-source-modelling/insurance_python/tree/main/examples/stationary_bootstrap)
 applies both functions to Italian swap rates.
 

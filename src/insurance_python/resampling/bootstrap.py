@@ -1,12 +1,14 @@
 """Stationary bootstrap (Politis and Romano, 1994) and automatic choice of its mean block length (Politis and White, 2004)."""
 
 import numpy as np
+import numpy.typing as npt
 
+from .._checks import as_series
 from .._random import RNGLike, as_generator
 
 __all__ = ["stationary_bootstrap", "optimal_block_length"]
 
-def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng: RNGLike = None)-> np.ndarray:
+def stationary_bootstrap(data: npt.ArrayLike, m: float, sample_length: int, rng: RNGLike = None)-> np.ndarray:
     """
     Resample a time series with the stationary bootstrap.
 
@@ -16,8 +18,9 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng: RN
 
     Parameters
     ----------
-    data : numpy.ndarray
-        The time series, a 1-dimensional array.
+    data : array_like
+        The time series: a 1-dimensional numpy array, a list or a pandas Series (its index is not used), or a
+        vector or single-column DataFrame.
     m : float
         Mean block length. It must be positive; values below 1 act like 1 (every observation starts a new block).
         [`optimal_block_length`][insurance_python.optimal_block_length] estimates it from the data.
@@ -36,8 +39,10 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng: RN
     Raises
     ------
     ValueError
-        If ``m`` is not positive, ``sample_length`` is not a positive integer, or ``data`` is not a non-empty
-        1-dimensional numpy array.
+        If ``m`` is not positive, ``sample_length`` is not a positive integer, or ``data`` is empty, not
+        one-dimensional, or holds NaN or infinite values.
+    TypeError
+        If ``data`` holds values that are not numbers.
 
     Notes
     -----
@@ -67,12 +72,7 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng: RN
         raise ValueError(f"Sample length must be positive and an integer. Got {sample_length!r}")
     if sample_length <= 0:
         raise ValueError("Sample length must be positive")
-    if not isinstance(data, np.ndarray):
-        raise ValueError("data needs to be as a numpy array")
-    if data.size == 0:
-        raise ValueError("Data array cannot be empty")
-    if data.ndim != 1:
-        raise ValueError("data must be a 1-dimensional array")
+    data = as_series("data", data) # lists and pandas Series are accepted too
     
 
     accept = 1/m 
@@ -92,7 +92,7 @@ def stationary_bootstrap(data: np.ndarray, m: float, sample_length: int, rng: RN
     return sample
 
 
-def optimal_block_length(data: np.ndarray) ->float:
+def optimal_block_length(data: npt.ArrayLike) -> float:
     """
     Estimate the optimal mean block length of the stationary bootstrap.
 
@@ -101,8 +101,9 @@ def optimal_block_length(data: np.ndarray) ->float:
 
     Parameters
     ----------
-    data : numpy.ndarray
-        The time series, a 1-dimensional array with at least 12 elements.
+    data : array_like
+        The time series, with at least 12 elements: a 1-dimensional numpy array, a list or a pandas Series (its
+        index is not used), or a vector or single-column DataFrame.
 
     Returns
     -------
@@ -112,10 +113,12 @@ def optimal_block_length(data: np.ndarray) ->float:
 
     Raises
     ------
+    TypeError
+        If ``data`` holds values that are not numbers.
     ValueError
-        If the series has fewer than 12 elements. The first step estimates each autocorrelation from the
-        ``n - mmax`` observations after the first ``mmax = ceil(sqrt(n)) + 5``, and below 12 elements there are
-        fewer than 3 of them.
+        If ``data`` is not one-dimensional, holds NaN or infinite values, or has fewer than 12 elements. The first
+        step estimates each autocorrelation from the ``n - mmax`` observations after the first
+        ``mmax = ceil(sqrt(n)) + 5``, and below 12 elements there are fewer than 3 of them.
 
     Notes
     -----
@@ -137,7 +140,7 @@ def optimal_block_length(data: np.ndarray) ->float:
     >>> float(optimal_block_length(data))
     4.0
     """
-    
+    data = as_series("data", data) # lists and pandas Series are accepted too
     n = data.shape[0]
     # The first step estimates each autocorrelation from the n - mmax observations after the first mmax = ceil(sqrt(n)) + 5.
     # Below 12 elements there are fewer than 3, so the autocorrelations are undefined (0 or 1 observations) or always +1 or -1 (2)

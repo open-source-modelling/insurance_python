@@ -120,6 +120,12 @@ The models are now one installable Python package, `insurance-python`, imported 
   drawn; if they are missing, the error says to run `pip install insurance-python[plot]`.
 - Example scripts, notebooks and data files moved to `examples/<model>/` and are not part of the installed
   package. The explanations from the per-model READMEs moved to the documentation pages in `docs/models/`.
+- `stationary_bootstrap`, `optimal_block_length`, `SSA` and the groupings of `SSA.grouping`,
+  `SSA.wcorrelation` and `SSA.plot_eigenvectors` accept any one-dimensional array-like: a NumPy array, a list, a
+  tuple, a pandas Series, or a single column (a one-column DataFrame or an (N, 1) array). They used to accept only
+  a 1-dimensional NumPy array, and `stationary_bootstrap` rejected lists and Series with a `TypeError`. The data
+  must be numeric, not empty and free of `NaN` and infinite values; the error message names the argument, for
+  example `data must not contain NaN or infinite values`. The data passed in is never modified.
 - Docstrings follow the NumPy style.
 - `pytest` is no longer a runtime requirement.
 
@@ -198,6 +204,9 @@ start with an underscore, so the API reference shows only what users call:
   negative number used to fail with an unrelated NumPy error.
 - `SSA.grouping`, `SSA.wcorrelation` and `SSA.plot_eigenvectors` raise a `ValueError` for a grouping array
   that is not one-dimensional, instead of an `IndexError`.
+- `SSA.grouping`, `SSA.wcorrelation` and `SSA.plot_eigenvectors` accept a grouping that puts every eigen-triple
+  in a group of its own (`L + 1` groups), for example the full w-correlation matrix of the elementary components.
+  It used to raise `r0 must be at most L`, a limit of the recursive forecast.
 - `SSA.crossval_r0` and `SSA.backtest` no longer warn that `lags` was reduced for the in-sample part. The results are
   the same.
 

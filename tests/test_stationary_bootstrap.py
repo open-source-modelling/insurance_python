@@ -69,7 +69,7 @@ def test_empty_data_array():
     data = np.array([])
     m = 2.0
     sample_length = 5
-    with pytest.raises(ValueError, match="Data array cannot be empty"):
+    with pytest.raises(ValueError, match="data must not be empty"):
         stationary_bootstrap(data, m, sample_length)
 
 # Test if an error is raised for invalid sample length
@@ -89,12 +89,12 @@ def test_average_length_longer_than_sample():
     assert len(ans)== sample_length
 
 # Data in columns
+# A column vector used to be rejected; it is now treated as the 1-dimensional series it holds
 def test_data_passed_in_column():
     data = np.array([[0.4],[0.2],[0.1],[0.4],[0.3],[0.1],[0.3],[0.4],[0.2],[0.5],[0.1],[0.2]]) # Original time-series
     m = 4 # Average length of the block
     sample_length = 12 # Length of output sample
-    with pytest.raises(ValueError, match="data must be a 1-dimensional array"):
-        stationary_bootstrap(data, m, sample_length)
+    np.testing.assert_array_equal(stationary_bootstrap(data, m, sample_length, rng=0), stationary_bootstrap(data.ravel(), m, sample_length, rng=0))
 
 # Negative data
 def test_negative_input_data():
@@ -104,13 +104,12 @@ def test_negative_input_data():
     ans = stationary_bootstrap(data, m, sample_length)
     assert(len(ans)== sample_length)
 
-# Data not in numpy array
+# Data not in numpy array: a list used to be rejected, and is now accepted
 def test_data_not_numpy():
     data = [0.4,0.2,0.1,0.4,0.3,0.1,0.3,0.4,0.2,0.5,0.1,0.2] # Original time-series
     m = 4 # Average length of the block
     sample_length = 12 # Length of output sample
-    with pytest.raises(ValueError, match="data needs to be as a numpy array"):
-        stationary_bootstrap(data, m, sample_length)
+    np.testing.assert_array_equal(stationary_bootstrap(data, m, sample_length, rng=0), stationary_bootstrap(np.array(data), m, sample_length, rng=0))
 
 # Data contains strings
 def test_string_number_input_data():
@@ -133,3 +132,29 @@ def test_numpy_integer_sample_length():
     rng = np.random.default_rng(0)
     sample = stationary_bootstrap(np.array([1., 2., 3.]), 2.0, np.int64(5), rng=rng)
     assert sample.shape == (5,)
+
+# Lists, pandas Series and single-column DataFrames used to be rejected with "data needs to be as a numpy array".
+# They now give the same sample as the numpy array of their values; the index of a Series is not used
+def test_pandas_input_is_accepted():
+    import pandas as pd
+    values = np.array([0.4, 0.2, 0.1, 0.4, 0.3, 0.1, 0.3, 0.4, 0.2, 0.5, 0.1, 0.2])
+    expected = stationary_bootstrap(values, 4, 12, rng=0)
+    series = pd.Series(values, index=pd.date_range("2020-01-31", periods=12, freq="ME"))
+    np.testing.assert_array_equal(stationary_bootstrap(series, 4, 12, rng=0), expected)
+    np.testing.assert_array_equal(stationary_bootstrap(series.to_frame("rate"), 4, 12, rng=0), expected)
+    np.testing.assert_array_equal(stationary_bootstrap(tuple(values), 4, 12, rng=0), expected)
+
+# A matrix, NaN or text that is not a number raise an error that names data
+def test_invalid_data_raises():
+    with pytest.raises(ValueError, match="data must be one-dimensional"):
+        stationary_bootstrap(np.ones((3, 4)), 2, 5)
+    with pytest.raises(ValueError, match="data must not contain NaN"):
+        stationary_bootstrap([0.1, np.nan, 0.3], 2, 5)
+    with pytest.raises(TypeError, match="data must hold numbers"):
+        stationary_bootstrap(["a", "b", "c"], 2, 5)
+
+# The input is not changed
+def test_data_is_not_modified():
+    data = [0.4, 0.2, 0.1]
+    stationary_bootstrap(data, 2, 5, rng=0)
+    assert data == [0.4, 0.2, 0.1]
