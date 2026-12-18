@@ -19,6 +19,8 @@ def simulate_dothan_one_factor(*, r0: float, mu: float, sigma: float, T: float, 
     ``r(t + dt) = r(t) * exp((mu - sigma^2 / 2) * dt + sigma * sqrt(dt) * Z)`` with Z standard normal, so the
     rate stays positive and its expected value is ``r0 * exp(mu * t)``.
 
+    All arguments are keyword-only, and every model parameter must be given: there are no default values.
+
     Parameters
     ----------
     r0 : float
@@ -40,8 +42,6 @@ def simulate_dothan_one_factor(*, r0: float, mu: float, sigma: float, T: float, 
         Number of paths. None (the default) simulates one path. An integer simulates that many paths at once, with
         array operations over the paths; see Returns. The paths are the same as those of ``n_paths`` calls without
         ``n_paths`` that share one Generator, so ``n_paths`` changes the speed, not the result.
-
-    All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------

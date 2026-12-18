@@ -24,6 +24,8 @@ def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, 
     The rate follows ``dr = a * (b - r) * dt + sigma * dW`` and is simulated with its exact transition
     distribution, so the result does not depend on the size of ``dt``.
 
+    All arguments are keyword-only, and every model parameter must be given: there are no default values.
+
     Parameters
     ----------
     r0 : float
@@ -48,8 +50,6 @@ def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, 
         Number of paths. None (the default) simulates one path. An integer simulates that many paths at once, with
         array operations over the paths; see Returns. The paths are the same as those of ``n_paths`` calls without
         ``n_paths`` that share one Generator, so ``n_paths`` changes the speed, not the result.
-
-    All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------
@@ -124,6 +124,8 @@ def simulate_vasicek_two_factor(*, r0_real: float, r0_inflation: float, a_real: 
     Brownian motions with correlation ``rho``. Both are simulated with their exact joint transition distribution.
     The nominal rate is the real rate plus inflation.
 
+    All arguments are keyword-only, and every model parameter must be given: there are no default values.
+
     Parameters
     ----------
     r0_real, r0_inflation : float
@@ -150,8 +152,6 @@ def simulate_vasicek_two_factor(*, r0_real: float, r0_inflation: float, a_real: 
         Number of paths. None (the default) simulates one path. An integer simulates that many paths at once, with
         array operations over the paths; see Returns. The paths are the same as those of ``n_paths`` calls without
         ``n_paths`` that share one Generator, so ``n_paths`` changes the speed, not the result.
-
-    All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------

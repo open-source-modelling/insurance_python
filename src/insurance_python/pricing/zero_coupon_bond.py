@@ -46,6 +46,8 @@ class ZeroCouponBond:
         [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor] and averages
         ``exp(-integral of r from 0 to maturity)`` over the scenarios.
 
+        All arguments are keyword-only.
+
         Parameters
         ----------
         r0_real, r0_inflation, a_real, a_inflation, b_real, b_inflation, sigma_real, sigma_inflation, rho, T, dt
@@ -60,8 +62,6 @@ class ZeroCouponBond:
             still makes results reproducible.
             All scenarios are drawn from one stream of random numbers and simulated in one call with ``n_paths``;
             they are the same as one call per scenario that shares the Generator.
-
-        All arguments are keyword-only.
 
         Returns
         -------

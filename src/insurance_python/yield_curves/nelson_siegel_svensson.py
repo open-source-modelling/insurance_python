@@ -61,7 +61,8 @@ def nss_curve(maturities: npt.ArrayLike, beta0: float, beta1: float, beta2: floa
     alpha2 = alpha1 - np.exp(-maturities/lambda0)
     alpha3 = slope_loading(lambda1) - np.exp(-maturities/lambda1)
 
-    return beta0 + beta1*alpha1 + beta2*alpha2 + beta3*alpha3
+    rates: np.ndarray = beta0 + beta1*alpha1 + beta2*alpha2 + beta3*alpha3 # an array, like maturities
+    return rates
 
 def nss_loss(params: Sequence[float] | np.ndarray, maturities: npt.ArrayLike, rates: npt.ArrayLike)-> float:
     """
