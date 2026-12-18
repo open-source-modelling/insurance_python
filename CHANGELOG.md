@@ -25,6 +25,7 @@ The models are now one installable Python package, `insurance-python`, imported 
   `np.random.seed`.
 - `sw_curve(maturities, rates, target_maturities, *, ufr, alpha=None)`: the Smith-Wilson rates in one call. Without
   `alpha` it calibrates alpha first with `calibrate_alpha` and its EIOPA defaults.
+- `NSSParams`, the named tuple of the six Nelson-Siegel-Svensson parameters that `nss_fit` returns.
 - `simulate_vasicek_two_factor` as a function of its own; it used to be a method of `BrownianMotion`.
 - A documentation site, <https://open-source-modelling.github.io/insurance_python/>, built with MkDocs from the
   `docs` folder and the docstrings.
@@ -63,6 +64,9 @@ The models are now one installable Python package, `insurance-python`, imported 
   | `SSA.forecast` | `num_samp` | `n_samples` |
   | `SSA.plotSingularValues` | `num_values` | `n_values` |
   | `SSA.crossval_r0`, `SSA.crossval_L0`, `SSA.backtest` | `qInSample`, `numTest` | `in_sample_share`, `n_tests` |
+- `nss_fit(maturities, rates, *, start=None)` takes the data first and an optional starting point, instead of six
+  starting values before the data. Without `start` it chooses one from the data and tries several shape parameters.
+  It returns an `NSSParams` named tuple instead of an array; `nss_curve(maturities, *params)` still works.
 - `SSA` no longer imports matplotlib and seaborn when the package is imported. They are imported when a plot is
   drawn; if they are missing, the error says to run `pip install insurance-python[plot]`.
 - Example scripts, notebooks and data files moved to `examples/<model>/` and are not part of the installed

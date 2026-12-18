@@ -19,3 +19,5 @@ Smith-Wilson interpolation and extrapolation, calibration of its alpha, and the 
 ::: insurance_python.nss_fit
 
 ::: insurance_python.nss_loss
+
+::: insurance_python.NSSParams

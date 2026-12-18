@@ -5,7 +5,7 @@ The pages are generated from the docstrings in the code.
 
 | Page | Contents |
 |------|----------|
-| [Yield curves](yield_curves.md) | `sw_curve`, `wilson_kernel`, `sw_calibrate`, `sw_extrapolate`, `alpha_gap`, `calibrate_alpha`, `nss_curve`, `nss_fit`, `nss_loss` |
+| [Yield curves](yield_curves.md) | `sw_curve`, `wilson_kernel`, `sw_calibrate`, `sw_extrapolate`, `alpha_gap`, `calibrate_alpha`, `nss_curve`, `nss_fit`, `nss_loss`, `NSSParams` |
 | [Short rates](short_rates.md) | `simulate_vasicek_one_factor`, `simulate_vasicek_two_factor`, `simulate_hull_white_one_factor`, `simulate_dothan_one_factor` |
 | [Simulation](simulation.md) | `simulate_black_scholes`, `correlated_brownian_motion`, `BrownianMotion` |
 | [Pricing](pricing.md) | `ZeroCouponBond` |

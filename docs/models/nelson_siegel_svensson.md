@@ -41,16 +41,21 @@ from insurance_python import nss_curve, nss_fit
 maturities = np.array([1, 2, 5, 10, 25])
 rates = np.array([0.0039, 0.0061, 0.0166, 0.0258, 0.0332])
 
-# Initial guess for beta0, beta1, beta2, beta3, lambda0 and lambda1, then the observed data
-params = nss_fit(0.1, 0.1, 0.1, 0.1, 1, 1, maturities, rates)
+params = nss_fit(maturities, rates)   # the starting point is chosen from the data; params.beta0 is the long-term rate
 
-TimeResultVec = np.array([1, 2, 5, 10, 25, 30, 31])
-print(nss_curve(TimeResultVec, *params).round(4))
+target_maturities = np.array([1, 2, 5, 10, 25, 30, 31])
+print(nss_curve(target_maturities, *params).round(4))
 ```
 
 ```text
-[0.0039 0.0061 0.0166 0.0258 0.0332 0.0342 0.0343]
+[0.0039 0.0061 0.0166 0.0258 0.0332 0.0337 0.0338]
 ```
+
+Without a starting point, `nss_fit` starts from the data and tries several values of the shape parameters,
+because the Nelder-Mead method finds the minimum closest to where it starts. To start from your own values, for
+example an earlier fit, pass `start=(beta0, beta1, beta2, beta3, lambda0, lambda1)`. With 6 parameters and only
+5 observed rates, many curves fit the data exactly, so the extrapolated rates beyond 25 years depend on the
+starting point.
 
 The script [`examples/nelson_siegel_svensson/main.py`](https://github.com/open-source-modelling/insurance_python/tree/main/examples/nelson_siegel_svensson)
 runs the same example.

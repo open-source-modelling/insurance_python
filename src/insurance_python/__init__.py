@@ -12,6 +12,7 @@ from .short_rates import (
 from .simulation import BrownianMotion, correlated_brownian_motion, simulate_black_scholes
 from .time_series import SSA
 from .yield_curves import (
+    NSSParams,
     alpha_gap,
     calibrate_alpha,
     nss_curve,
@@ -35,6 +36,7 @@ __all__ = [
     "nss_curve",
     "nss_fit",
     "nss_loss",
+    "NSSParams",
     # short rates
     "simulate_vasicek_one_factor",
     "simulate_vasicek_two_factor",

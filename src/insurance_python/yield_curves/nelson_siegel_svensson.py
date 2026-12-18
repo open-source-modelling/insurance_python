@@ -4,8 +4,9 @@ import numpy as np
 import numpy.typing as npt
 from scipy.optimize import minimize
 from collections.abc import Sequence
+from typing import NamedTuple
 
-__all__ = ["nss_curve", "nss_loss", "nss_fit"]
+__all__ = ["nss_curve", "nss_loss", "nss_fit", "NSSParams"]
 
 def nss_curve(maturities: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float)-> np.ndarray:
     """
@@ -94,41 +95,63 @@ def nss_loss(params: Sequence[float] | np.ndarray, maturities: npt.ArrayLike, ra
 
     return float(np.sum((nss_curve(maturities, params[0], params[1], params[2], params[3], params[4], params[5])-rates)**2))
 
-def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, maturities: npt.ArrayLike, rates: npt.ArrayLike) -> np.ndarray:
+class NSSParams(NamedTuple):
+    """
+    The six parameters of the Nelson-Siegel-Svensson curve, as [`nss_fit`][insurance_python.nss_fit] returns them.
+
+    A named tuple, so ``params.beta0`` reads one parameter and ``nss_curve(maturities, *params)`` unpacks all six.
+    """
+
+    beta0: float
+    """Level factor: the long-term rate."""
+    beta1: float
+    """Slope factor. The rate at maturity 0 is ``beta0 + beta1``."""
+    beta2: float
+    """First curvature factor."""
+    beta3: float
+    """Second curvature factor (the Svensson extension)."""
+    lambda0: float
+    """First shape parameter, which sets where the first hump lies."""
+    lambda1: float
+    """Second shape parameter, which sets where the second hump lies."""
+
+
+# Shape parameters (lambda0, lambda1) tried when nss_fit has no starting point. Nelder-Mead finds a local minimum
+# near its start, so several starts find a better fit more reliably than one
+_DEFAULT_LAMBDAS = [(l0, l1) for l0 in (0.5, 1.0, 2.0, 5.0) for l1 in (2.0, 5.0, 10.0, 20.0) if l1 > l0]
+
+
+def nss_fit(maturities: npt.ArrayLike, rates: npt.ArrayLike, *, start: Sequence[float] | None = None) -> NSSParams:
     """
     Fit the Nelson-Siegel-Svensson parameters to observed rates.
 
-    Minimises [`nss_loss`][insurance_python.nss_loss] with the Nelder-Mead method of ``scipy.optimize.minimize``,
-    starting from the given parameters. The shape parameters ``lambda0`` and ``lambda1`` are kept positive.
+    Minimises [`nss_loss`][insurance_python.nss_loss] with the Nelder-Mead method of ``scipy.optimize.minimize``.
+    The shape parameters ``lambda0`` and ``lambda1`` are kept positive.
 
     Parameters
     ----------
-    beta0 : float
-        Starting value of the level factor: the long-term rate.
-    beta1 : float
-        Starting value of the slope factor. The rate at maturity 0 is ``beta0 + beta1``.
-    beta2 : float
-        Starting value of the first curvature factor.
-    beta3 : float
-        Starting value of the second curvature factor (the Svensson extension).
-    lambda0 : float
-        Starting value of the first shape parameter, which sets where the first hump lies. It must be positive.
-    lambda1 : float
-        Starting value of the second shape parameter, which sets where the second hump lies. It must be positive.
     maturities : array_like
         The n maturities, in years, at which ``rates`` were observed.
     rates : array_like
         The n observed rates.
+    start : sequence of 6 floats, optional
+        Starting values ``(beta0, beta1, beta2, beta3, lambda0, lambda1)``, for example an ``NSSParams`` from an
+        earlier fit. Keyword-only. If it is not given (None), the fit starts from the data, with ``beta0`` the
+        rate at the longest maturity, ``beta1`` the rate at the shortest maturity minus ``beta0`` and the
+        curvature factors 0, and is repeated for several pairs of shape parameters (``lambda0`` from 0.5 to 5,
+        ``lambda1`` from 2 to 20). The best fit is returned.
 
     Returns
     -------
-    numpy.ndarray
-        The six fitted parameters ``(beta0, beta1, beta2, beta3, lambda0, lambda1)``.
+    NSSParams
+        The six fitted parameters, a named tuple ``(beta0, beta1, beta2, beta3, lambda0, lambda1)``.
 
     Raises
     ------
+    ValueError
+        If ``start`` does not have 6 elements.
     RuntimeError
-        If the optimisation does not converge.
+        If the optimisation does not converge (from any of the starting points).
 
     Notes
     -----
@@ -143,20 +166,40 @@ def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: flo
     Examples
     --------
     >>> import numpy as np
-    >>> from insurance_python import nss_fit, nss_loss
-    >>> T = np.array([1, 2, 3, 5, 7, 10, 20, 30])
-    >>> observed = np.array([0.026, 0.029, 0.031, 0.035, 0.037, 0.039, 0.041, 0.041])
-    >>> start = [0.03, -0.01, 0.0, 0.0, 1.0, 5.0]
-    >>> params = nss_fit(*start, T, observed)
-    >>> len(params)
-    6
-    >>> bool(nss_loss(params, T, observed) < nss_loss(start, T, observed))
+    >>> from insurance_python import nss_curve, nss_fit
+    >>> maturities = np.array([1, 2, 3, 5, 7, 10, 20, 30])
+    >>> rates = np.array([0.026, 0.029, 0.031, 0.035, 0.037, 0.039, 0.041, 0.041])
+    >>> params = nss_fit(maturities, rates)
+    >>> bool(np.allclose(nss_curve(maturities, *params), rates, atol=1e-3))
     True
+    >>> round(params.beta0 + params.beta1, 2)  # the fitted rate at maturity 0
+    0.02
+
+    A starting point of your own, for example the result of an earlier fit:
+
+    >>> params = nss_fit(maturities, rates, start=[0.03, -0.01, 0.0, 0.0, 1.0, 5.0])
     """
+    maturities = np.ravel(np.asarray(maturities, dtype=float))
+    rates = np.ravel(np.asarray(rates, dtype=float))
+    if start is None:
+        level = rates[np.argmax(maturities)]
+        slope = rates[np.argmin(maturities)] - level
+        starts = [np.array([level, slope, 0.0, 0.0, l0, l1]) for l0, l1 in _DEFAULT_LAMBDAS]
+    else:
+        if np.size(start) != 6:
+            raise ValueError("start must have 6 elements: beta0, beta1, beta2, beta3, lambda0 and lambda1")
+        starts = [np.asarray(start, dtype=float)]
 
     bounds = [(None, None)] * 4 + [(1e-6, None)] * 2 # the shape parameters lambda0 and lambda1 must be positive
-    opt_sol = minimize(nss_loss, x0=np.array([beta0, beta1, beta2, beta3, lambda0, lambda1]), args = (maturities, rates), method="Nelder-Mead", bounds = bounds)
-    if (opt_sol.success):
-        return np.asarray(opt_sol.x)
-    else:
-        raise RuntimeError("The Nelder-Mead optimization did not converge: " + str(opt_sol.message))
+    best = None
+    message = ""
+    for x0 in starts:
+        opt_sol = minimize(nss_loss, x0=x0, args=(maturities, rates), method="Nelder-Mead", bounds=bounds)
+        if not opt_sol.success:
+            message = str(opt_sol.message)
+            continue
+        if best is None or opt_sol.fun < best.fun:
+            best = opt_sol
+    if best is None:
+        raise RuntimeError("The Nelder-Mead optimization did not converge: " + message)
+    return NSSParams(*(float(v) for v in best.x))
