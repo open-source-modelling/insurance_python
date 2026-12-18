@@ -1,7 +1,7 @@
 <div align="center">
   <a href="https://github.com/open-source-modelling" target="_blank">
     <picture>
-      <img src="images/OSM_logo.jpeg" width=280 alt="Logo"/>
+      <img src="https://raw.githubusercontent.com/open-source-modelling/insurance_python/main/images/OSM_logo.jpeg" width=280 alt="Logo"/>
     </picture>
   </a>
 </div>
@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="https://github.com/open-source-modelling/insurance_python/actions/workflows/tests.yml"><img src="https://github.com/open-source-modelling/insurance_python/actions/workflows/tests.yml/badge.svg" alt="Tests"/></a>
+  <a href="https://open-source-modelling.github.io/insurance_python/"><img src="https://github.com/open-source-modelling/insurance_python/actions/workflows/docs.yml/badge.svg" alt="Docs"/></a>
 </p>
 
 
@@ -41,34 +42,60 @@
 | [Singular Spectrum analysis]      | [Paper SSA]                | Non-parametric technique used for time series analysis and forecasting.       |
 
 
-[Singular Spectrum analysis]:https://github.com/open-source-modelling/insurance_python/tree/main/singular_spectrum_analysis
+[Singular Spectrum analysis]: https://open-source-modelling.github.io/insurance_python/models/singular_spectrum_analysis/
 [Paper SSA]:https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5136637
 [Quant Exchange]:https://quant.stackexchange.com/questions/16017/for-the-dothan-model-eqbt-infty
-[Dothan one factor]:https://github.com/open-source-modelling/insurance_python/tree/main/dothan_one_factor
+[Dothan one factor]: https://open-source-modelling.github.io/insurance_python/models/dothan/
 [Wiki Hull White]:https://en.wikipedia.org/wiki/Hull%E2%80%93White_model
-[1F Hull White]:https://github.com/open-source-modelling/insurance_python/tree/main/hull_white_one_factor
-[Smith_Wilson]: https://github.com/open-source-modelling/insurance_python/tree/main/smith_wilson
+[1F Hull White]: https://open-source-modelling.github.io/insurance_python/models/hull_white/
+[Smith_Wilson]: https://open-source-modelling.github.io/insurance_python/models/smith_wilson/
 [Technical-documentation]: https://www.eiopa.europa.eu/document/download/df541a50-a9e7-458b-86ae-6ad16c2d6a29_en?filename=16-09-2022%20Technical%20documentation
-[Stationary_boot_calib]: https://github.com/open-source-modelling/insurance_python/tree/main/stationary_bootstrap_calibration
+[Stationary_boot_calib]: https://open-source-modelling.github.io/insurance_python/models/stationary_bootstrap/
 [Whitepaper-2004]: http://public.econ.duke.edu/~ap172/Politis_White_2004.pdf
-[Stationary_bootstrap]: https://github.com/open-source-modelling/insurance_python/tree/main/stationary_bootstrap
+[Stationary_bootstrap]: https://open-source-modelling.github.io/insurance_python/models/stationary_bootstrap/
 [Politis-Romano-1994]: https://www.jstor.org/stable/2290993
-[Calibration_of_alpha]: https://github.com/open-source-modelling/insurance_python/tree/main/bisection_alpha
-[Correlated Brownian]: https://github.com/open-source-modelling/insurance_python/tree/main/correlated_brownian_motion
+[Calibration_of_alpha]: https://open-source-modelling.github.io/insurance_python/models/calibrate_alpha/
+[Correlated Brownian]: https://open-source-modelling.github.io/insurance_python/models/correlated_brownian_motion/
 [Wiki Brownian motion]: https://en.wikipedia.org/wiki/Brownian_motion
-[Nel_Si_Svensson]: https://github.com/open-source-modelling/insurance_python/tree/main/nelson_siegel_svensson
+[Nel_Si_Svensson]: https://open-source-modelling.github.io/insurance_python/models/nelson_siegel_svensson/
 [BIS whitepaper]: https://www.bis.org/publ/bppdf/bispap25l.pdf
-[Black_Scholes]: https://github.com/open-source-modelling/insurance_python/tree/main/black_scholes
+[Black_Scholes]: https://open-source-modelling.github.io/insurance_python/models/black_scholes/
 [Wiki Black&Scholes]: https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_model
-[Vasicek one factor]: https://github.com/open-source-modelling/insurance_python/tree/main/vasicek_one_factor
+[Vasicek one factor]: https://open-source-modelling.github.io/insurance_python/models/vasicek_one_factor/
 [Wiki Vasicek]: https://en.wikipedia.org/wiki/Vasicek_model
-[Vasicek two factor]: https://github.com/open-source-modelling/insurance_python/tree/main/vasicek_two_factor
+[Vasicek two factor]: https://open-source-modelling.github.io/insurance_python/models/vasicek_two_factor/
 
 ## Getting started
 
-Each algorithm is in its own folder, with a README that explains the method and shows an example. The examples import the code from the same folder, so run them from inside that folder, for example `cd smith_wilson` followed by `python main.py`.
+The models are an installable Python package, `insurance_python`. Install it from the root of the repository with `pip install -e ".[plot]"` (the `plot` extra adds matplotlib and seaborn, which only the plotting functions of singular spectrum analysis need), then import it:
 
-The required packages are listed in [requirements.txt](requirements.txt) and can be installed with `pip install -r requirements.txt`. The tests are run with `pytest` from the root of the repository.
+```python
+import numpy as np
+from insurance_python import sw_curve
+
+maturities = np.array([1, 2, 3, 5, 10])
+rates = np.array([0.01, 0.012, 0.015, 0.018, 0.021])
+curve = sw_curve(maturities, rates, np.arange(1, 61), ufr=0.036)  # alpha is calibrated as EIOPA does
+```
+
+## Documentation
+
+The documentation is published at [open-source-modelling.github.io/insurance_python](https://open-source-modelling.github.io/insurance_python/). Each algorithm in the table above links to its page, which explains the method and has a worked example, and the [API reference](https://open-source-modelling.github.io/insurance_python/api/) is generated from the docstrings in the code. The site is built from the [docs](https://github.com/open-source-modelling/insurance_python/tree/main/docs) folder; to build it on your computer, install the `docs` extra and start a local server from the root of the repository:
+
+```bash
+pip install -e ".[docs]"
+mkdocs serve
+```
+
+The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`). The old names were removed, so code written for version 1.0.0 needs the new names. The [changelog](https://github.com/open-source-modelling/insurance_python/blob/main/CHANGELOG.md) lists every rename.
+
+The [examples](https://github.com/open-source-modelling/insurance_python/tree/main/examples) folder has scripts, notebooks and data that use the package. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`.
+
+## Development
+
+To run the tests, install the development requirements with `pip install -r requirements-dev.txt` (this installs the package in editable mode with `pytest`, `ruff` and `mypy`) and run `pytest` from the root of the repository. It runs the tests, the examples in the docstrings, and the example scripts and notebooks. `ruff check .` lints the code and `mypy` checks the type hints.
+
+GitHub Actions runs the same checks on every pull request: the tests on Linux and Windows with Python 3.11 to 3.14 and with the lowest supported versions of NumPy, SciPy and pandas, ruff and mypy, and a build of the package. The documentation site is published from the main branch.
 
 <b> New suggestions for algorithms are welcome. </b>
 

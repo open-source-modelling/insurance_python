@@ -1,0 +1,107 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "insurance-python"
+dynamic = ["version"]
+description = "Actuarial models in Python: Smith-Wilson, Nelson-Siegel-Svensson, Vasicek, Hull-White, Dothan, Black-Scholes, stationary bootstrap and singular spectrum analysis"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Gregor Fabjan" },
+    { name = "Open-Source Modelling" },
+]
+keywords = ["actuarial", "insurance", "solvency-ii", "yield-curve", "interest-rates", "smith-wilson"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "pandas>=2.2.2",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.9", "seaborn>=0.13"]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "nbclient",
+    "ipykernel",
+    "ruff",
+    "mypy",
+    "pandas-stubs",
+    "scipy-stubs",
+    "build",
+    "twine",
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.26",
+    "ruff",  # formats the signatures in the API reference
+]
+
+[project.urls]
+Homepage = "https://github.com/open-source-modelling/insurance_python"
+Documentation = "https://open-source-modelling.github.io/insurance_python/"
+Source = "https://github.com/open-source-modelling/insurance_python"
+Issues = "https://github.com/open-source-modelling/insurance_python/issues"
+Changelog = "https://github.com/open-source-modelling/insurance_python/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/insurance_python/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/insurance_python"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/insurance_python",
+    "/tests",
+    "/docs",
+    "/mkdocs.yml",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/CITATION.cff",
+    "/pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+# importlib: run the tests against the installed package, also when the source files are next to it (an sdist)
+addopts = "--doctest-modules --import-mode=importlib"
+doctest_optionflags = ["NORMALIZE_WHITESPACE"]
+
+[tool.coverage.run]
+source_pkgs = ["insurance_python"]
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.ruff.lint]
+# Pyflakes (F), the pycodestyle errors E4, E7 and E9, and flake8-bugbear (B), which finds likely bugs.
+# Listed explicitly, because the rules that ruff checks by default can change between its releases.
+select = ["E4", "E7", "E9", "F", "B"]
+
+[tool.mypy]
+files = ["src"]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
