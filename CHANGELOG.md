@@ -23,6 +23,8 @@ The models are now one installable Python package, `insurance-python`, imported 
   NumPy's global random state. The default, `None`, uses the global random state as before, so `np.random.seed`
   still makes results reproducible. A seed passed as `rng` gives different numbers from the same seed passed to
   `np.random.seed`.
+- `sw_curve(maturities, rates, target_maturities, *, ufr, alpha=None)`: the Smith-Wilson rates in one call. Without
+  `alpha` it calibrates alpha first with `calibrate_alpha` and its EIOPA defaults.
 - `simulate_vasicek_two_factor` as a function of its own; it used to be a method of `BrownianMotion`.
 - A documentation site, <https://open-source-modelling.github.io/insurance_python/>, built with MkDocs from the
   `docs` folder and the docstrings.

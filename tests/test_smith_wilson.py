@@ -209,3 +209,26 @@ def test_arguments_can_be_named():
     b = sw_calibrate(maturities=M_Obs, rates=r_Obs, ufr=ufr, alpha=alpha)
     r_Target = sw_extrapolate(target_maturities=M_Target, maturities=M_Obs, b=b, ufr=ufr, alpha=alpha)
     assert np.linalg.norm(r_Target - expected) < 1e-12
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# sw_curve: calibration and extrapolation in one call
+
+def test_sw_curve_with_alpha_matches_the_two_steps():
+    from insurance_python import sw_curve
+    assert np.array_equal(sw_curve(M_Obs, r_Obs, M_Target, ufr=ufr, alpha=alpha),
+                          sw_extrapolate(M_Target, M_Obs, sw_calibrate(M_Obs, r_Obs, ufr=ufr, alpha=alpha), ufr=ufr, alpha=alpha))
+    assert np.linalg.norm(sw_curve(M_Obs, r_Obs, M_Target, ufr=ufr, alpha=alpha) - expected) < 1e-12
+
+def test_sw_curve_without_alpha_calibrates_it():
+    from insurance_python import calibrate_alpha, sw_curve
+    M = np.array([1, 2, 4, 5, 6, 7])
+    r = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
+    t = np.array([0, 1, 10, 60, 100])
+    a = calibrate_alpha(M, r, ufr=0.04)
+    assert np.array_equal(sw_curve(M, r, t, ufr=0.04), sw_curve(M, r, t, ufr=0.04, alpha=a))
+
+def test_sw_curve_settings_are_keyword_only():
+    from insurance_python import sw_curve
+    with pytest.raises(TypeError):
+        sw_curve(M_Obs, r_Obs, M_Target, ufr, alpha)

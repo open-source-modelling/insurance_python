@@ -6,7 +6,7 @@ Based on the EIOPA technical documentation of the risk-free interest rate term s
 import numpy as np
 import numpy.typing as npt
 
-__all__ = ["wilson_kernel", "sw_calibrate", "sw_extrapolate", "alpha_gap", "calibrate_alpha"]
+__all__ = ["wilson_kernel", "sw_calibrate", "sw_extrapolate", "alpha_gap", "calibrate_alpha", "sw_curve"]
 
 def wilson_kernel(u: npt.ArrayLike, v: npt.ArrayLike, alpha: float) -> np.ndarray:
     """
@@ -347,3 +347,59 @@ def calibrate_alpha(maturities: npt.ArrayLike, rates: npt.ArrayLike, *, ufr: flo
             else: # If the start point and the middle point have a different sign than by mean value theorem the interval must contain at least one root
                 alpha_max = alpha_mid
     raise RuntimeError("Method failed to converge within max_iter iterations")
+
+
+def sw_curve(maturities: npt.ArrayLike, rates: npt.ArrayLike, target_maturities: npt.ArrayLike, *, ufr: float, alpha: float | None = None) -> np.ndarray:
+    """
+    Smith-Wilson zero-coupon rates at ``target_maturities``, from observed rates, in one call.
+
+    Calibrates the curve with [`sw_calibrate`][insurance_python.sw_calibrate] and calculates the rates with
+    [`sw_extrapolate`][insurance_python.sw_extrapolate]. Without ``alpha``, it is first calibrated with
+    [`calibrate_alpha`][insurance_python.calibrate_alpha] and its EIOPA defaults: the lowest alpha of at least 0.05
+    whose forward rate is within 1 basis point of the ufr at the convergence point.
+
+    Parameters
+    ----------
+    maturities : array_like
+        The n observed maturities, in years. They must be positive. For example ``np.array([1, 3])``.
+    rates : array_like
+        The n observed annually compounded zero-coupon rates at ``maturities``, for example
+        ``np.array([0.0024, 0.0034])``.
+    target_maturities : array_like
+        The k maturities, in years, at which to calculate the rates. They must be non-negative.
+    ufr : float
+        Ultimate forward rate, annually compounded, for example 0.042. Keyword-only.
+    alpha : float, optional
+        Convergence speed parameter. Keyword-only. If it is not given (None), it is calibrated with
+        ``calibrate_alpha(maturities, rates, ufr=ufr)``. To calibrate it with other settings, call
+        [`calibrate_alpha`][insurance_python.calibrate_alpha] and pass its result.
+
+    Returns
+    -------
+    numpy.ndarray
+        The k annually compounded zero-coupon rates at ``target_maturities``.
+
+    Raises
+    ------
+    ValueError
+        If a maturity is not valid, ``alpha`` is not positive, or no alpha in the default search interval meets
+        the tolerance.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from insurance_python import sw_curve
+    >>> maturities = np.array([1, 2, 4, 5, 6, 7])
+    >>> rates = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
+    >>> sw_curve(maturities, rates, np.array([1, 3, 10, 20]), ufr=0.04, alpha=0.15).round(4)
+    array([0.01  , 0.0264, 0.0485, 0.0507])
+
+    Without ``alpha``, it is calibrated first (here to 0.1155):
+
+    >>> sw_curve(maturities, rates, np.array([1, 3, 10, 20, 60]), ufr=0.04).round(4)
+    array([0.01  , 0.0264, 0.049 , 0.053 , 0.0458])
+    """
+    if alpha is None:
+        alpha = calibrate_alpha(maturities, rates, ufr=ufr)
+    b = sw_calibrate(maturities, rates, ufr=ufr, alpha=alpha)
+    return sw_extrapolate(target_maturities, maturities, b, ufr=ufr, alpha=alpha)

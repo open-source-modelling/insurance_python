@@ -18,6 +18,7 @@ from .yield_curves import (
     nss_fit,
     nss_loss,
     sw_calibrate,
+    sw_curve,
     sw_extrapolate,
     wilson_kernel,
 )
@@ -30,6 +31,7 @@ __all__ = [
     "sw_extrapolate",
     "alpha_gap",
     "calibrate_alpha",
+    "sw_curve",
     "nss_curve",
     "nss_fit",
     "nss_loss",

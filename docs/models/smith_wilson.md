@@ -30,6 +30,9 @@ The calculation has two steps:
 2. [`sw_extrapolate`][insurance_python.sw_extrapolate] uses `b` to calculate the rates at the target
    maturities.
 
+[`sw_curve`][insurance_python.sw_curve] does both steps in one call. Without `alpha`, it also calibrates alpha
+first, as EIOPA does (see [Calibrating alpha](calibrate_alpha.md)).
+
 Every Smith-Wilson function takes the maturities first and the rates second. The settings `ufr` and `alpha` are
 keyword-only, so a call always names them.
 
@@ -60,6 +63,15 @@ print(curve.round(4))
 ```text
 [0.01   0.02   0.0264 0.03   0.032  0.035  0.04   0.044  0.0467 0.0485
  0.0514 0.0507]
+```
+
+The same rates in one call with [`sw_curve`][insurance_python.sw_curve]:
+
+```python
+from insurance_python import sw_curve
+
+print(sw_curve(maturities, rates, target_maturities, ufr=ufr, alpha=alpha).round(4))  # the same rates as above
+curve = sw_curve(maturities, rates, target_maturities, ufr=ufr)  # alpha calibrated as EIOPA does
 ```
 
 The script [`examples/smith_wilson/main.py`](https://github.com/open-source-modelling/insurance_python/tree/main/examples/smith_wilson)

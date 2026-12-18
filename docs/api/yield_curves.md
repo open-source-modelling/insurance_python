@@ -2,6 +2,8 @@
 
 Smith-Wilson interpolation and extrapolation, calibration of its alpha, and the Nelson-Siegel-Svensson curve. Every name here is imported from `insurance_python`.
 
+::: insurance_python.sw_curve
+
 ::: insurance_python.wilson_kernel
 
 ::: insurance_python.sw_calibrate

@@ -71,12 +71,11 @@ The models are an installable Python package, `insurance_python`. Install it fro
 
 ```python
 import numpy as np
-from insurance_python import sw_calibrate, sw_extrapolate
+from insurance_python import sw_curve
 
 maturities = np.array([1, 2, 3, 5, 10])
 rates = np.array([0.01, 0.012, 0.015, 0.018, 0.021])
-b = sw_calibrate(maturities, rates, ufr=0.036, alpha=0.15)
-curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
+curve = sw_curve(maturities, rates, np.arange(1, 61), ufr=0.036)  # alpha is calibrated as EIOPA does
 ```
 
 ## Documentation
