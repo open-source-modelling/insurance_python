@@ -99,6 +99,3 @@ class ZeroCouponBond:
             discount_factors[i] = np.exp(-np.trapezoid(nominal_rate, time))
         self._price = float(np.mean(discount_factors))
         return self._price
-
-    # Previous name of the method, kept so that existing code keeps working
-    price_Vasicek_Two_Factor = price

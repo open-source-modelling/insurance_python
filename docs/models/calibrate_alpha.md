@@ -25,7 +25,9 @@ The problem becomes finding the root of g(alpha) - tau, which the bisection meth
   a `ValueError` is raised, and if the bisection does not converge within the maximum number of steps, a
   `RuntimeError`.
 
-To be consistent with EIOPA, set the lower bound of the interval to 0.05.
+The search interval defaults to `alpha_min=0.05`, EIOPA's lower bound, and `alpha_max=0.5`. The tolerance `tau`
+defaults to 1 basis point. All the settings are keyword arguments, for example
+`calibrate_alpha(maturities, rates, ufr=0.04, alpha_max=0.8, tau=0.00005)`.
 
 ## Example
 
@@ -33,17 +35,16 @@ To be consistent with EIOPA, set the lower bound of the interval to 0.05.
 import numpy as np
 from insurance_python import alpha_gap, calibrate_alpha
 
-M_Obs = np.array([1, 2, 4, 5, 6, 7])
-r_Obs = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
+maturities = np.array([1, 2, 4, 5, 6, 7])
+rates = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
 ufr = 0.04
-Tau = 0.0001        # tolerance of 1 basis point, as used by EIOPA
-Precision = 1e-10
 
-# Gap minus Tau for alpha = 0.15: a negative value means alpha = 0.15 meets the tolerance
-print(f"alpha_gap for alpha = 0.15: {alpha_gap(M_Obs, r_Obs, ufr, 0.15, Tau):.6e}")
+# Gap minus tau for alpha = 0.15: a negative value means alpha = 0.15 meets the tolerance.
+# tau defaults to 0.0001, the tolerance of 1 basis point used by EIOPA
+print(f"alpha_gap for alpha = 0.15: {alpha_gap(maturities, rates, ufr=ufr, alpha=0.15):.6e}")
 
-# The lowest alpha in [0.05, 0.5] that meets the tolerance
-print(f"Optimal alpha: {calibrate_alpha(0.05, 0.5, M_Obs, r_Obs, ufr, Tau, Precision, 1000):.6f}")
+# The lowest alpha in [0.05, 0.5] that meets the tolerance (the default search interval)
+print(f"Optimal alpha: {calibrate_alpha(maturities, rates, ufr=ufr):.6f}")
 ```
 
 ```text

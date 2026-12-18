@@ -4,7 +4,6 @@ import numpy as np
 import numpy.typing as npt
 from scipy.optimize import minimize
 from collections.abc import Sequence
-from .._deprecation import deprecated_alias
 
 __all__ = ["nss_curve", "nss_loss", "nss_fit"]
 
@@ -162,9 +161,3 @@ def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: flo
         return np.asarray(opt_sol.x)
     else:
         raise RuntimeError("The Nelder-Mead optimization did not converge: " + str(opt_sol.message))
-
-
-# Names used before the package existed. They still work but warn; they will be removed in a future release.
-NelsonSiegelSvensson = deprecated_alias(nss_curve, "NelsonSiegelSvensson")
-NSSGoodFit = deprecated_alias(nss_loss, "NSSGoodFit")
-NSSMinimize = deprecated_alias(nss_fit, "NSSMinimize")

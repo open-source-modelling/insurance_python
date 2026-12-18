@@ -5,7 +5,6 @@ Based on the EIOPA technical documentation of the risk-free interest rate term s
 
 import numpy as np
 import numpy.typing as npt
-from .._deprecation import deprecated_alias
 
 __all__ = ["wilson_kernel", "sw_calibrate", "sw_extrapolate", "alpha_gap", "calibrate_alpha"]
 
@@ -52,7 +51,7 @@ def wilson_kernel(u: npt.ArrayLike, v: npt.ArrayLike, alpha: float) -> np.ndarra
     return np.asarray(0.5 * (alpha * (u_Mat + v_Mat) + np.exp(-alpha * (u_Mat + v_Mat)) - alpha * np.absolute(u_Mat-v_Mat) - np.exp(-alpha * np.absolute(u_Mat-v_Mat))))
 
 
-def sw_calibrate(r: npt.ArrayLike, M: npt.ArrayLike, ufr: float, alpha: float) -> np.ndarray:
+def sw_calibrate(maturities: npt.ArrayLike, rates: npt.ArrayLike, *, ufr: float, alpha: float) -> np.ndarray:
     """
     Calibrate the Smith-Wilson algorithm to observed zero-coupon rates.
 
@@ -61,14 +60,17 @@ def sw_calibrate(r: npt.ArrayLike, M: npt.ArrayLike, ufr: float, alpha: float) -
 
     Parameters
     ----------
-    r : numpy.ndarray
-        The n observed annually compounded rates of zero-coupon bonds, for example ``np.array([0.0024, 0.0034])``.
-    M : numpy.ndarray
-        The n maturities, in years, of the bonds with rates ``r``. They must be positive. For example ``np.array([1, 3])``.
+    maturities : array_like
+        The n maturities, in years, of the observed zero-coupon bonds. They must be positive. For example
+        ``np.array([1, 3])``.
+    rates : array_like
+        The n observed annually compounded zero-coupon rates at ``maturities``, for example
+        ``np.array([0.0024, 0.0034])``.
     ufr : float
-        Ultimate forward rate, annually compounded, for example 0.042.
+        Ultimate forward rate, annually compounded, for example 0.042. Keyword-only.
     alpha : float
-        Convergence speed parameter. It must be positive, for example 0.05.
+        Convergence speed parameter. It must be positive, for example 0.05. Keyword-only;
+        [`calibrate_alpha`][insurance_python.calibrate_alpha] finds the value EIOPA uses.
 
     Returns
     -------
@@ -92,16 +94,16 @@ def sw_calibrate(r: npt.ArrayLike, M: npt.ArrayLike, ufr: float, alpha: float) -
     --------
     >>> import numpy as np
     >>> from insurance_python import sw_calibrate, sw_extrapolate
-    >>> M_Obs = np.array([1, 2, 4, 5, 6, 7])
-    >>> r_Obs = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
-    >>> b = sw_calibrate(r_Obs, M_Obs, 0.04, 0.15)
-    >>> sw_extrapolate(np.array([1, 3, 10, 20]), M_Obs, b, 0.04, 0.15).round(4)
+    >>> maturities = np.array([1, 2, 4, 5, 6, 7])
+    >>> rates = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
+    >>> b = sw_calibrate(maturities, rates, ufr=0.04, alpha=0.15)
+    >>> sw_extrapolate(np.array([1, 3, 10, 20]), maturities, b, ufr=0.04, alpha=0.15).round(4)
     array([0.01  , 0.0264, 0.0485, 0.0507])
     """
 
 
-    r = np.ravel(r)
-    M = np.ravel(M)
+    M = np.ravel(maturities)
+    r = np.ravel(rates)
     # A bond maturing at 0 is priced at 1 whatever its rate, so it carries no information: its row of H is zero and the
     # system below is singular, which used to give a meaningless b of the order of 1e14 instead of an error
     if not np.all(M > 0): # also rejects NaN
@@ -119,31 +121,33 @@ def sw_calibrate(r: npt.ArrayLike, M: npt.ArrayLike, ufr: float, alpha: float) -
     return np.linalg.solve(Q.transpose() @ H @ Q, p-q) # Calibration vector b from paragraph 151, solving the linear system rather than inverting the matrix
 
 
-def sw_extrapolate(M_Target: np.ndarray, M_Obs: np.ndarray, b: np.ndarray, ufr: float, alpha: float) -> np.ndarray:
+def sw_extrapolate(target_maturities: npt.ArrayLike, maturities: npt.ArrayLike, b: npt.ArrayLike, *, ufr: float, alpha: float) -> np.ndarray:
     """
     Interpolate and extrapolate zero-coupon rates with the Smith-Wilson algorithm.
 
-    Calculates the rates at the maturities ``M_Target`` from the calibration vector ``b`` that
-    [`sw_calibrate`][insurance_python.sw_calibrate] returned for the observed maturities ``M_Obs``
+    Calculates the rates at ``target_maturities`` from the calibration vector ``b`` that
+    [`sw_calibrate`][insurance_python.sw_calibrate] returned for the observed ``maturities``
     (paragraph 149 of the EIOPA technical documentation).
 
     Parameters
     ----------
-    M_Target : numpy.ndarray
-        The k target maturities, in years. They must be non-negative. For example ``np.array([1, 2, 3, 5])``.
-    M_Obs : numpy.ndarray
-        The n observed maturities used to calibrate ``b``, for example ``np.array([1, 3])``.
-    b : numpy.ndarray
+    target_maturities : array_like
+        The k maturities, in years, at which to calculate the rates. They must be non-negative. For example
+        ``np.array([1, 2, 3, 5])``.
+    maturities : array_like
+        The n observed maturities that were used to calibrate ``b``, for example ``np.array([1, 3])``.
+    b : array_like
         Calibration vector with n elements, from [`sw_calibrate`][insurance_python.sw_calibrate].
     ufr : float
-        Ultimate forward rate, annually compounded, for example 0.042.
+        Ultimate forward rate, annually compounded, for example 0.042. Keyword-only, and the same as in the calibration.
     alpha : float
-        Convergence speed parameter. It must be positive, for example 0.05.
+        Convergence speed parameter. It must be positive, for example 0.05. Keyword-only, and the same as in the
+        calibration.
 
     Returns
     -------
     numpy.ndarray
-        The k annually compounded zero-coupon rates at the maturities ``M_Target``. At maturity 0 the rate is the
+        The k annually compounded zero-coupon rates at ``target_maturities``. At maturity 0 the rate is the
         limit of the rates as the maturity goes to 0, ``exp(y(0)) - 1``, where ``y(0)`` is the zero spot intensity
         of paragraph 155.
 
@@ -164,16 +168,16 @@ def sw_extrapolate(M_Target: np.ndarray, M_Obs: np.ndarray, b: np.ndarray, ufr: 
     --------
     >>> import numpy as np
     >>> from insurance_python import sw_calibrate, sw_extrapolate
-    >>> M_Obs = np.array([1, 2, 4, 5, 6, 7])
-    >>> r_Obs = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
-    >>> b = sw_calibrate(r_Obs, M_Obs, 0.04, 0.15)
-    >>> sw_extrapolate(np.array([1, 3, 10, 20]), M_Obs, b, 0.04, 0.15).round(4)
+    >>> maturities = np.array([1, 2, 4, 5, 6, 7])
+    >>> rates = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
+    >>> b = sw_calibrate(maturities, rates, ufr=0.04, alpha=0.15)
+    >>> sw_extrapolate(np.array([1, 3, 10, 20]), maturities, b, ufr=0.04, alpha=0.15).round(4)
     array([0.01  , 0.0264, 0.0485, 0.0507])
     """
 
 
-    M_Target = np.ravel(M_Target).astype(float)
-    M_Obs = np.ravel(M_Obs)
+    M_Target = np.ravel(target_maturities).astype(float)
+    M_Obs = np.ravel(maturities)
     b = np.ravel(b)
     if not np.all(M_Target >= 0): # also rejects NaN
         raise ValueError("The targeted maturities must be non-negative")
@@ -196,9 +200,9 @@ def sw_extrapolate(M_Target: np.ndarray, M_Obs: np.ndarray, b: np.ndarray, ufr: 
     return rates
 
 
-def alpha_gap(M_Obs: npt.ArrayLike, r_Obs: npt.ArrayLike, ufr: float, alpha: float, Tau: float)->float:
+def alpha_gap(maturities: npt.ArrayLike, rates: npt.ArrayLike, *, ufr: float, alpha: float, tau: float = 1e-4) -> float:
     """
-    Convergence gap of the Smith-Wilson curve minus the tolerance ``Tau``.
+    Convergence gap of the Smith-Wilson curve minus the tolerance ``tau``.
 
     The convergence gap g(alpha) is the distance, at the convergence point, between the continuously compounded
     forward rate of the extrapolated curve and the ufr (paragraph 160). The convergence point is
@@ -207,22 +211,23 @@ def alpha_gap(M_Obs: npt.ArrayLike, r_Obs: npt.ArrayLike, ufr: float, alpha: flo
 
     Parameters
     ----------
-    M_Obs : numpy.ndarray
+    maturities : array_like
         The n observed maturities, in years, for example ``np.array([1, 3])``.
-    r_Obs : numpy.ndarray
-        The n observed annually compounded zero-coupon rates, for example ``np.array([0.0024, 0.0034])``.
+    rates : array_like
+        The n observed annually compounded zero-coupon rates at ``maturities``, for example
+        ``np.array([0.0024, 0.0034])``.
     ufr : float
-        Ultimate forward rate, for example 0.042.
+        Ultimate forward rate, for example 0.042. Keyword-only.
     alpha : float
-        Convergence speed parameter, for example 0.05.
-    Tau : float
-        Allowed gap between the forward rate at the convergence point and the ufr, for example 0.0001
-        (1 basis point, as used by EIOPA).
+        Convergence speed parameter, for example 0.05. Keyword-only.
+    tau : float, default 0.0001
+        Allowed gap between the forward rate at the convergence point and the ufr. The default is 1 basis point,
+        as used by EIOPA. Keyword-only.
 
     Returns
     -------
     float
-        g(alpha) - Tau. Zero or below means that alpha meets the tolerance; above zero means it does not.
+        g(alpha) - tau. Zero or below means that alpha meets the tolerance; above zero means it does not.
 
     Notes
     -----
@@ -236,67 +241,67 @@ def alpha_gap(M_Obs: npt.ArrayLike, r_Obs: npt.ArrayLike, ufr: float, alpha: flo
     --------
     >>> import numpy as np
     >>> from insurance_python import alpha_gap
-    >>> M_Obs = np.transpose(np.array([1, 2, 4, 5, 6, 7]))
-    >>> r_Obs =  np.transpose(np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04]))
-    >>> alfa = 0.15
-    >>> ufr = 0.04
-    >>> Tau = 0.0001
-    >>> print(f"{alpha_gap(M_Obs, r_Obs, ufr, alfa, Tau):.6e}")
+    >>> maturities = np.array([1, 2, 4, 5, 6, 7])
+    >>> rates = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
+    >>> print(f"{alpha_gap(maturities, rates, ufr=0.04, alpha=0.15, tau=0.0001):.6e}")
     -8.544212e-05
 
     The last digits can differ slightly between computers. The gap is 0.0001 - 0.0000854 = 0.0000146
     (0.15 basis points), so alpha = 0.15 meets the tolerance of 1 basis point.
     """
     
-    M_Obs = np.ravel(M_Obs)                       # Accept column vectors as well as 1-dimensional arrays
-    r_Obs = np.ravel(r_Obs)
+    M_Obs = np.ravel(maturities)                  # Accept column vectors as well as 1-dimensional arrays
+    r_Obs = np.ravel(rates)
     U = max(M_Obs)                                # Find maximum liquid maturity from input
     T = max(U + 40, 60)                             # Define the convergence point as defined in paragraph 122 and again in 159
     C = np.identity(M_Obs.size)                   # Construct cash flow matrix described in paragraph 139 assuming the input is ZCB bonds with notional value of 1
     d = np.exp(-np.log(1 + ufr) * M_Obs)            # Calculate vector d described in paragraph 140
     Q = np.diag(d) @ C                            # Matrix Q described in paragraph 141
-    b = sw_calibrate(r_Obs, M_Obs, ufr, alpha)     # Calculate the calibration vector b using the equation from paragraph 151
+    b = sw_calibrate(M_Obs, r_Obs, ufr=ufr, alpha=alpha) # Calculate the calibration vector b using the equation from paragraph 151
     K = (1+alpha * M_Obs @ Q@ b) / (np.sinh(alpha * M_Obs.transpose())@ Q@ b) # Calculate kappa as defined in the paragraph 157
-    return float(alpha/np.abs(1 - K*np.exp(alpha*T))-Tau) # Gap g(alpha) at the convergence point from paragraph 160, minus the tolerance Tau
+    return float(alpha/np.abs(1 - K*np.exp(alpha*T))-tau) # Gap g(alpha) at the convergence point from paragraph 160, minus the tolerance tau
 
-def calibrate_alpha(xStart: float, xEnd: float, M_Obs: npt.ArrayLike, r_Obs: npt.ArrayLike, ufr: float, Tau: float, Precision: float, maxIter: int)->float:
+def calibrate_alpha(maturities: npt.ArrayLike, rates: npt.ArrayLike, *, ufr: float, alpha_min: float = 0.05, alpha_max: float = 0.5, tau: float = 1e-4, tol: float = 1e-10, max_iter: int = 1000) -> float:
     """
     Find the convergence speed alpha with the bisection method.
 
-    Searches ``[xStart, xEnd]`` for the alpha at which the convergence gap of
-    [`alpha_gap`][insurance_python.alpha_gap] equals ``Tau``. EIOPA uses the lowest alpha (at least 0.05) that
+    Searches ``[alpha_min, alpha_max]`` for the alpha at which the convergence gap of
+    [`alpha_gap`][insurance_python.alpha_gap] equals ``tau``. EIOPA uses the lowest alpha (at least 0.05) that
     meets the tolerance (paragraphs 123 and 161).
 
     Parameters
     ----------
-    xStart : float
-        Lowest allowed alpha, for example 0.05.
-    xEnd : float
-        Highest allowed alpha, for example 0.8.
-    M_Obs : numpy.ndarray
+    maturities : array_like
         The n observed maturities, in years, for example ``np.array([1, 3])``.
-    r_Obs : numpy.ndarray
-        The n observed annually compounded zero-coupon rates, for example ``np.array([0.0024, 0.0034])``.
+    rates : array_like
+        The n observed annually compounded zero-coupon rates at ``maturities``, for example
+        ``np.array([0.0024, 0.0034])``.
     ufr : float
-        Ultimate forward rate, for example 0.042.
-    Tau : float
-        Allowed gap between the forward rate at the convergence point and the ufr, for example 0.0001.
-    Precision : float
+        Ultimate forward rate, for example 0.042. Keyword-only, like all the arguments below.
+    alpha_min : float, default 0.05
+        Lowest allowed alpha. The default is EIOPA's lower bound.
+    alpha_max : float, default 0.5
+        Highest allowed alpha.
+    tau : float, default 0.0001
+        Allowed gap between the forward rate at the convergence point and the ufr. The default is 1 basis point,
+        as used by EIOPA.
+    tol : float, default 1e-10
         Precision of the root: the search stops when the interval is narrower than twice this value.
-    maxIter : int
+    max_iter : int, default 1000
         Maximum number of bisection steps, so that the search always ends.
 
     Returns
     -------
     float
-        The calibrated alpha. If the curve is already within ``Tau`` of the ufr at ``xStart``, ``xStart`` is returned.
+        The calibrated alpha. If the curve is already within ``tau`` of the ufr at ``alpha_min``, ``alpha_min`` is
+        returned.
 
     Raises
     ------
     ValueError
-        If the gap is larger than ``Tau`` for every alpha in ``[xStart, xEnd]``.
+        If the gap is larger than ``tau`` for every alpha in ``[alpha_min, alpha_max]``.
     RuntimeError
-        If the method does not converge within ``maxIter`` steps.
+        If the method does not converge within ``max_iter`` steps.
 
     Notes
     -----
@@ -312,47 +317,33 @@ def calibrate_alpha(xStart: float, xEnd: float, M_Obs: npt.ArrayLike, r_Obs: npt
     --------
     >>> import numpy as np
     >>> from insurance_python import calibrate_alpha
-    >>> M_Obs = np.transpose(np.array([1, 2, 4, 5, 6, 7]))
-    >>> r_Obs =  np.transpose(np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04]))
-    >>> xStart = 0.05
-    >>> xEnd = 0.5
-    >>> maxIter = 1000
-    >>> ufr = 0.04
-    >>> Precision = 0.0000000001
-    >>> Tau = 0.0001
-    >>> print(f"{calibrate_alpha(xStart, xEnd, M_Obs, r_Obs, ufr, Tau, Precision, maxIter):.8f}")
+    >>> maturities = np.array([1, 2, 4, 5, 6, 7])
+    >>> rates = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])
+    >>> print(f"{calibrate_alpha(maturities, rates, ufr=0.04):.8f}")
     0.11549789
     """
 
-    yStart = alpha_gap(M_Obs, r_Obs, ufr, xStart, Tau) # Check if the initial point is a solution
-    yEnd = alpha_gap(M_Obs, r_Obs, ufr, xEnd, Tau) # Check if the final point is a solution
-    if np.abs(yStart) < Precision:
-        return xStart # If initial point already satisfies the conditions return start point
-    if np.abs(yEnd) < Precision:
-        return xEnd # If final point already satisfies the conditions return end point
+    yStart = alpha_gap(maturities, rates, ufr=ufr, alpha=alpha_min, tau=tau) # Check if the initial point is a solution
+    yEnd = alpha_gap(maturities, rates, ufr=ufr, alpha=alpha_max, tau=tau) # Check if the final point is a solution
+    if np.abs(yStart) < tol:
+        return alpha_min # If initial point already satisfies the conditions return start point
+    if np.abs(yEnd) < tol:
+        return alpha_max # If final point already satisfies the conditions return end point
     if np.sign(yStart) == np.sign(yEnd): # The interval does not bracket a root
         if yStart < 0:
-            return xStart # The curve is already within Tau of the ufr at the lowest allowed alpha. EIOPA uses the lowest alpha (at least 0.05) that meets the tolerance (paragraphs 123 and 161)
-        raise ValueError("The gap to the ufr is larger than Tau for every alpha in [xStart, xEnd]; increase xEnd")
+            return alpha_min # The curve is already within tau of the ufr at the lowest allowed alpha. EIOPA uses the lowest alpha (at least 0.05) that meets the tolerance (paragraphs 123 and 161)
+        raise ValueError("The gap to the ufr is larger than tau for every alpha in [alpha_min, alpha_max]; increase alpha_max")
     iIter = 0
-    while iIter <= maxIter:
-        xMid = (xEnd+xStart)/2 # calculate mid-point 
-        yMid = alpha_gap(M_Obs, r_Obs, ufr, xMid, Tau) # What is the solution at midpoint
+    while iIter <= max_iter:
+        alpha_mid = (alpha_max+alpha_min)/2 # calculate mid-point 
+        yMid = alpha_gap(maturities, rates, ufr=ufr, alpha=alpha_mid, tau=tau) # What is the solution at midpoint
 
-        if (yMid == 0 or (xEnd-xStart)/2 < Precision): # Solution found
-            return xMid
+        if (yMid == 0 or (alpha_max-alpha_min)/2 < tol): # Solution found
+            return alpha_mid
         else: # Solution not found
             iIter += 1
             if np.sign(yMid) == np.sign(yStart): # If the start point and the middle point have the same sign, then the root must be in the second half of the interval   
-                xStart = xMid
+                alpha_min = alpha_mid
             else: # If the start point and the middle point have a different sign than by mean value theorem the interval must contain at least one root
-                xEnd = xMid
-    raise RuntimeError("Method failed to converge within maxIter iterations")
-
-
-# Names used before the package existed. They still work but warn; they will be removed in a future release.
-SWHeart = deprecated_alias(wilson_kernel, "SWHeart")
-SWCalibrate = deprecated_alias(sw_calibrate, "SWCalibrate")
-SWExtrapolate = deprecated_alias(sw_extrapolate, "SWExtrapolate")
-Galfa = deprecated_alias(alpha_gap, "Galfa")
-BisectionAlpha = deprecated_alias(calibrate_alpha, "BisectionAlpha")
+                alpha_max = alpha_mid
+    raise RuntimeError("Method failed to converge within max_iter iterations")

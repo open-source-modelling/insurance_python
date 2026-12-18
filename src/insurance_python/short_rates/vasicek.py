@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 
 from .._random import RNGLike, as_generator
-from .._deprecation import deprecated_alias
 from ..simulation.brownian import BrownianMotion
 
 __all__ = ["simulate_vasicek_one_factor", "simulate_vasicek_two_factor"]
@@ -202,7 +201,3 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     interest_rate_simulation = pd.DataFrame.from_dict(data = data).set_index('Time') # pandas 3.1 deprecates inplace = True
 
     return interest_rate_simulation
-
-
-# Names used before the package existed. They still work but warn; they will be removed in a future release.
-simulate_Vasicek_One_Factor = deprecated_alias(simulate_vasicek_one_factor, "simulate_Vasicek_One_Factor")

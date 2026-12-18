@@ -37,7 +37,7 @@ from insurance_python import sw_calibrate, sw_extrapolate
 
 maturities = np.array([1, 2, 3, 5, 10])
 rates = np.array([0.01, 0.012, 0.015, 0.018, 0.021])
-b = sw_calibrate(rates, maturities, ufr=0.036, alpha=0.15)
+b = sw_calibrate(maturities, rates, ufr=0.036, alpha=0.15)
 curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
 ```
 
@@ -68,9 +68,9 @@ python examples/smith_wilson/main.py
 
 ## Coming from version 1.0.0
 
-The functions were renamed to snake_case, for example `SWCalibrate` is now `sw_calibrate`. The old names still work,
-for example `from insurance_python import SWCalibrate`, but give a `DeprecationWarning` when they are called. The
-[changelog](changelog.md) lists every rename.
+The functions were renamed to snake_case, for example `SWCalibrate` is now `sw_calibrate`, and the old names were
+removed. The Smith-Wilson functions also take the maturities before the rates. The [changelog](changelog.md) lists
+every rename.
 
 ## Building this documentation
 

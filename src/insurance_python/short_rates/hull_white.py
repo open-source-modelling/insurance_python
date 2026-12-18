@@ -5,7 +5,6 @@ import numpy.typing as npt
 import pandas as pd
 
 from .._random import RNGLike, as_generator
-from .._deprecation import deprecated_alias
 
 __all__ = ["simulate_hull_white_one_factor"]
 
@@ -91,7 +90,3 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t: npt.ArrayLike, f: 
 
     interest_rate_simulation = pd.DataFrame.from_dict(data = data).set_index('Time') # pandas 3.1 deprecates inplace = True
     return interest_rate_simulation
-
-
-# Names used before the package existed. They still work but warn; they will be removed in a future release.
-simulate_Hull_White_One_Factor = deprecated_alias(simulate_hull_white_one_factor, "simulate_Hull_White_One_Factor")

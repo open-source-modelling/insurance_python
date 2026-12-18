@@ -75,7 +75,7 @@ from insurance_python import sw_calibrate, sw_extrapolate
 
 maturities = np.array([1, 2, 3, 5, 10])
 rates = np.array([0.01, 0.012, 0.015, 0.018, 0.021])
-b = sw_calibrate(rates, maturities, ufr=0.036, alpha=0.15)
+b = sw_calibrate(maturities, rates, ufr=0.036, alpha=0.15)
 curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
 ```
 
@@ -88,7 +88,7 @@ pip install -e ".[docs]"
 mkdocs serve
 ```
 
-The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`). The old names still work, for example `from insurance_python import SWCalibrate`, but give a `DeprecationWarning`. The [changelog](https://github.com/open-source-modelling/insurance_python/blob/main/CHANGELOG.md) lists every rename.
+The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`). The old names were removed, so code written for version 1.0.0 needs the new names. The [changelog](https://github.com/open-source-modelling/insurance_python/blob/main/CHANGELOG.md) lists every rename.
 
 The [examples](https://github.com/open-source-modelling/insurance_python/tree/main/examples) folder has scripts, notebooks and data that use the package. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`.
 

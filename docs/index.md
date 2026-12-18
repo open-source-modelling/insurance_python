@@ -14,7 +14,7 @@ from insurance_python import sw_calibrate, sw_extrapolate
 
 maturities = np.array([1, 2, 3, 5, 10])
 rates = np.array([0.01, 0.012, 0.015, 0.018, 0.021])
-b = sw_calibrate(rates, maturities, ufr=0.036, alpha=0.15)
+b = sw_calibrate(maturities, rates, ufr=0.036, alpha=0.15)
 curve = sw_extrapolate(np.arange(1, 61), maturities, b, ufr=0.036, alpha=0.15)
 ```
 

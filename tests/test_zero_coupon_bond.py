@@ -11,7 +11,6 @@ def test_zero_coupon_bond_price_with_constant_rates():
     price = bond.price(b, [1.0, 1.0], b, [0.0, 0.0], 0.5, 5, 0.1, 3)
     assert price == pytest.approx(np.exp(-(b[0] + b[1]) * 2))
     assert bond._price == price
-    assert bond.price_Vasicek_Two_Factor(b, [1.0, 1.0], b, [0.0, 0.0], 0.5, 5, 0.1, 3) == pytest.approx(price)
 
 def test_zero_coupon_bond_maturity_checks():
     with pytest.raises(ValueError, match="at least the maturity"):

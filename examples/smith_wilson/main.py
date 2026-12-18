@@ -31,10 +31,10 @@ alpha = 0.142068 # Convergence speed parameter alpha controls the speed at which
 M_Target = np.transpose(np.arange(1,66)) # For which maturities do we want the SW algorithm to calculate the rates. In this case, for every year up to 65.
 
 ## Implementation
-b = sw_calibrate(r_Obs,M_Obs, ufr, alpha) # The calibration of the kernel functions 
+b = sw_calibrate(M_Obs, r_Obs, ufr=ufr, alpha=alpha) # The calibration of the kernel functions 
 # is done by the function sw_calibrate.
 
-r_Target = sw_extrapolate(M_Target,M_Obs, b, ufr, alpha) # The interpolation/extrapolation of targeted 
+r_Target = sw_extrapolate(M_Target, M_Obs, b, ufr=ufr, alpha=alpha) # The interpolation/extrapolation of targeted 
 # maturities is done by the function sw_extrapolate. 
 print("The interpolated/extrapolated rates are:")
 print(r_Target)

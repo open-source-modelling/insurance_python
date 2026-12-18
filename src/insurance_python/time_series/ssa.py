@@ -1069,32 +1069,3 @@ class SSA:
             y[0, ii] = np.mean(np.diag(Y, kk))
         
         return np.flip(y)
-    
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-class ssaBasic(SSA):
-    """
-    Deprecated name of [`SSA`][insurance_python.SSA]. Use SSA instead.
-    """
-
-    def __init__(self, *args:Any, **kwargs:Any)-> None:
-        warnings.warn(
-            "ssaBasic is deprecated and will be removed in a future release; use SSA instead",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        super().__init__(*args, **kwargs)

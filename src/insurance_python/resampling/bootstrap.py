@@ -3,7 +3,6 @@
 import numpy as np
 
 from .._random import RNGLike, as_generator
-from .._deprecation import deprecated_alias
 
 __all__ = ["stationary_bootstrap", "optimal_block_length"]
 
@@ -311,7 +310,3 @@ def lam(x: np.ndarray)-> np.ndarray:
     for row in range(nrow):
         out[row] = (abs(x[row])>=0) * (abs(x[row])<0.5) + 2 * (1-abs(x[row])) * (abs(x[row])>=0.5) * (abs(x[row])<=1)
     return out
-
-
-# Names used before the package existed. They still work but warn; they will be removed in a future release.
-OptimalLength = deprecated_alias(optimal_block_length, "OptimalLength")

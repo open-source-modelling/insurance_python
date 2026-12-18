@@ -1,14 +1,11 @@
 """Brownian motion: correlated multi-dimensional increments and one- or two-dimensional Wiener processes."""
 
-import warnings
-from typing import Any, overload
+from typing import overload
 
 import numpy as np
 import numpy.typing as npt
-import pandas as pd
 
 from .._random import RNGLike, as_generator
-from .._deprecation import deprecated_alias
 
 __all__ = ["correlated_brownian_motion", "BrownianMotion"]
 
@@ -214,24 +211,3 @@ class BrownianMotion:
             W_2 = np.cumsum(np.concatenate(([self.x0], dW_2))) # Generate second BM
 
             return [W_1, W_2]
-
-    # Previous name of the method, kept so that existing code keeps working
-    generate_weiner_process = generate_wiener_process
-
-    def simulate_Vasicek_Two_Factor(self, *args: Any, **kwargs: Any) -> pd.DataFrame:
-        """
-        Deprecated. Use [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor] instead.
-        """
-        warnings.warn(
-            "BrownianMotion.simulate_Vasicek_Two_Factor is deprecated and will be removed in a future release; "
-            "use insurance_python.simulate_vasicek_two_factor instead",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        from ..short_rates.vasicek import simulate_vasicek_two_factor
-
-        return simulate_vasicek_two_factor(*args, **kwargs)
-
-
-# Names used before the package existed. They still work but warn; they will be removed in a future release.
-CorBrownian = deprecated_alias(correlated_brownian_motion, "CorBrownian")

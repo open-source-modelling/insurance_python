@@ -104,15 +104,6 @@ def test_generate_wiener_process_documented_example():
     assert np.allclose(W_1, [0., 1.24737338, 1.93944564, 3.26000856, 3.93182252, 3.85883577, 3.96068996])
     assert np.allclose(W_2, [0., 0.75828086, 2.48737454, 2.38225126, 2.55288616, 2.7897897, 3.77300833])
 
-# The method used to be called generate_weiner_process; the old name still works
-def test_old_method_name_still_works():
-    assert BrownianMotion.generate_weiner_process is BrownianMotion.generate_wiener_process
-    rng = np.random.default_rng(0)
-    old = BrownianMotion().generate_weiner_process(1, 0.1, 0.4, rng=rng)
-    rng = np.random.default_rng(0)
-    new = BrownianMotion().generate_wiener_process(1, 0.1, 0.4, rng=rng)
-    assert np.array_equal(old[0], new[0]) and np.array_equal(old[1], new[1])
-
 # The paths start at x0, also for x0 different from 0
 def test_paths_start_at_x0():
     W = BrownianMotion(x0=0.7).generate_wiener_process(1, 0.1)

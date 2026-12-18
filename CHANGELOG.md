@@ -37,8 +37,14 @@ The models are now one installable Python package, `insurance-python`, imported 
 - The code moved to `src/insurance_python`, grouped by use: `yield_curves`, `short_rates`, `simulation`,
   `pricing`, `resampling` and `time_series`. Duplicate copies of the Smith-Wilson and stationary bootstrap code
   were merged.
-- The functions were renamed to snake_case (see the table below). The old names still work but give a
-  `DeprecationWarning`.
+- The functions were renamed to snake_case (see the table below). The old names were removed.
+- The Smith-Wilson functions all take the maturities first and the rates second, and their settings are
+  keyword-only: `sw_calibrate(maturities, rates, *, ufr, alpha)`,
+  `sw_extrapolate(target_maturities, maturities, b, *, ufr, alpha)`,
+  `alpha_gap(maturities, rates, *, ufr, alpha, tau=1e-4)` and
+  `calibrate_alpha(maturities, rates, *, ufr, alpha_min=0.05, alpha_max=0.5, tau=1e-4, tol=1e-10, max_iter=1000)`.
+  `SWCalibrate` took the rates first while `Galfa` and `BisectionAlpha` took the maturities first, so a call in
+  the wrong order gave a wrong curve without an error.
 - `SSA` no longer imports matplotlib and seaborn when the package is imported. They are imported when a plot is
   drawn; if they are missing, the error says to run `pip install insurance-python[plot]`.
 - Example scripts, notebooks and data files moved to `examples/<model>/` and are not part of the installed
@@ -46,10 +52,9 @@ The models are now one installable Python package, `insurance-python`, imported 
 - Docstrings follow the NumPy style.
 - `pytest` is no longer a runtime requirement.
 
-### Deprecated
+### Renamed
 
-These names will be removed in a future release. Each one can still be imported from `insurance_python` (for
-example `from insurance_python import SWCalibrate`) or from its module, and warns when it is called.
+The old names were removed; code that uses them needs the new names.
 
 | Old name | New name | Module in `insurance_python` |
 |----------|----------|--------|
@@ -70,8 +75,8 @@ example `from insurance_python import SWCalibrate`) or from its module, and warn
 | `ssaBasic` | `SSA` | `time_series.ssa` |
 
 `simulate_black_scholes`, `stationary_bootstrap`, `BrownianMotion` and `ZeroCouponBond` keep their names. The
-older method names `BrownianMotion.generate_weiner_process` and `ZeroCouponBond.price_Vasicek_Two_Factor` still
-work, without a warning, as other names for `generate_wiener_process` and `price`.
+method `BrownianMotion.generate_weiner_process` is now `generate_wiener_process`, and
+`ZeroCouponBond.price_Vasicek_Two_Factor` is now `price`.
 
 ### Where the old files went
 

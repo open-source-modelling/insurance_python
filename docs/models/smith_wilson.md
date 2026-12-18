@@ -30,6 +30,9 @@ The calculation has two steps:
 2. [`sw_extrapolate`][insurance_python.sw_extrapolate] uses `b` to calculate the rates at the target
    maturities.
 
+Every Smith-Wilson function takes the maturities first and the rates second. The settings `ufr` and `alpha` are
+keyword-only, so a call always names them.
+
 [`wilson_kernel`][insurance_python.wilson_kernel] is the Wilson function that both steps use. The
 implementation assumes that the observed rates are zero-coupon rates.
 
@@ -43,15 +46,15 @@ of 4%.
 import numpy as np
 from insurance_python import sw_calibrate, sw_extrapolate
 
-r_Obs = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])  # observed zero-coupon rates
-M_Obs = np.array([1, 2, 4, 5, 6, 7])                       # their maturities
-ufr = 0.04                                                 # ultimate forward rate
-alpha = 0.15                                               # convergence speed
-M_Target = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20])
+maturities = np.array([1, 2, 4, 5, 6, 7])                       # observed maturities
+rates = np.array([0.01, 0.02, 0.03, 0.032, 0.035, 0.04])        # their zero-coupon rates
+ufr = 0.04                                                      # ultimate forward rate
+alpha = 0.15                                                    # convergence speed
+target_maturities = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20])
 
-b = sw_calibrate(r_Obs, M_Obs, ufr, alpha)
-r_Target = sw_extrapolate(M_Target, M_Obs, b, ufr, alpha)
-print(r_Target.round(4))
+b = sw_calibrate(maturities, rates, ufr=ufr, alpha=alpha)
+curve = sw_extrapolate(target_maturities, maturities, b, ufr=ufr, alpha=alpha)
+print(curve.round(4))
 ```
 
 ```text
