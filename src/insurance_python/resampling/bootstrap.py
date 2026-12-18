@@ -148,17 +148,17 @@ def optimal_block_length(data: np.ndarray) ->float:
     bmax = np.ceil(min(3*np.sqrt(n),n/3))
     c = 2
 
-    temp = mlag(data, mmax)
+    temp = _mlag(data, mmax)
     temp = np.delete(temp,range(mmax), 0) # Remove first rows where there are 0`s
     corcoef = np.zeros(mmax)
     # Calculate autocorelation R^hat (s)
     for iCor in range(0, mmax):
        corcoef[iCor] = np.corrcoef(data[mmax:],temp[:,iCor])[0,1] 
 
-    temp2 = np.transpose(mlag(corcoef,kn))
+    temp2 = np.transpose(_mlag(corcoef,kn))
     temp3 = np.zeros((kn,corcoef.shape[0]+1-kn))
     for iRow in range(kn): # Create a matrix of autocorrelations R^hat (s) each row starts one lag further
-        # To do this, take lagged correlations from mlag() and add to the last place the last kn corcoef (lags mmax-kn+1 to mmax),
+        # To do this, take lagged correlations from _mlag() and add to the last place the last kn corcoef (lags mmax-kn+1 to mmax),
         # as in temp(end-KN+1:end) in Patton's code
         temp3[iRow,:] = np.append(temp2[iRow,kn:corcoef.shape[0]],corcoef[len(corcoef)-kn+iRow])
 
@@ -192,7 +192,7 @@ def optimal_block_length(data: np.ndarray) ->float:
     kk = np.arange(-M, M+1, 1)
 
     if (M>0): # 
-        temp = mlag(data,M)
+        temp = _mlag(data,M)
         temp = np.delete(temp,range(M),0) # Dropping the first mmax rows, as they're filled with zeros
         temp2 = np.zeros((temp.shape[0],temp.shape[1]+1))
         for iRow in range(len(data)-M):
@@ -220,7 +220,7 @@ def optimal_block_length(data: np.ndarray) ->float:
 
         Ghat = 0
         DSBhat = 0
-        LamTemp =lam(kk/M)
+        LamTemp =_lam(kk/M)
 
         for iHat in range(acv3.shape[0]):
             Ghat += LamTemp[iHat]* np.absolute(kk[iHat])*acv3[iHat,0]
@@ -236,7 +236,7 @@ def optimal_block_length(data: np.ndarray) ->float:
     return float(Bstar)
 
 
-def mlag(x: np.ndarray,n: int)-> np.ndarray:
+def _mlag(x: np.ndarray,n: int)-> np.ndarray:
     """
     Matrix of lagged copies of a series.
 
@@ -262,7 +262,7 @@ def mlag(x: np.ndarray,n: int)-> np.ndarray:
     >>> import numpy as np
     >>> x = np.array([1,2,3,4])
     >>> n = 2
-    >>> mlag(x,n)
+    >>> _mlag(x,n)
     array([[0., 0.],
            [1., 0.],
            [2., 1.],
@@ -276,7 +276,7 @@ def mlag(x: np.ndarray,n: int)-> np.ndarray:
     return out
 
 
-def lam(x: np.ndarray)-> np.ndarray:
+def _lam(x: np.ndarray)-> np.ndarray:
     """
     Trapezoidal (flat-top) kernel used by the block length selection.
 
@@ -301,7 +301,7 @@ def lam(x: np.ndarray)-> np.ndarray:
     --------
     >>> import numpy as np
     >>> x = np.array([0.55])
-    >>> lam(x)
+    >>> _lam(x)
     array([0.9])
     """
     

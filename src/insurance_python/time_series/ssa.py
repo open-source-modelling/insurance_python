@@ -60,18 +60,20 @@ class SSA:
     1. Embedding: the centred series is turned into its trajectory (Hankel) matrix, with ``lags + 1`` rows.
     2. Singular value decomposition of the trajectory matrix. These two steps run when the object is created.
     3. Grouping of the eigen-triples, see [`grouping`][insurance_python.SSA.grouping].
-    4. Diagonal averaging back to series, see [`hankelization`][insurance_python.SSA.hankelization].
+    4. Diagonal averaging (hankelization) of each group back to a series.
 
     [`reconstruction`][insurance_python.SSA.reconstruction] rebuilds the signal from chosen eigen-triples, and
     [`forecast`][insurance_python.SSA.forecast] extends it with the linear recurrent formula, with bootstrap
     confidence intervals. Diagnostics: [`wcorrelation`][insurance_python.SSA.wcorrelation],
-    [`plotSingularValues`][insurance_python.SSA.plotSingularValues],
-    [`scatterplotsEigenvectors`][insurance_python.SSA.scatterplotsEigenvectors],
-    [`crossval_r0`][insurance_python.SSA.crossval_r0], [`crossval_L0`][insurance_python.SSA.crossval_L0] and
-    [`backtest`][insurance_python.SSA.backtest].
+    [`plot_singular_values`][insurance_python.SSA.plot_singular_values],
+    [`plot_eigenvectors`][insurance_python.SSA.plot_eigenvectors],
+    [`crossval_r0`][insurance_python.SSA.crossval_r0], [`crossval_lags`][insurance_python.SSA.crossval_lags] and
+    [`backtest`][insurance_python.SSA.backtest]. [`bootstrap`][insurance_python.SSA.bootstrap] gives the
+    bootstrap copies of the series behind the forecast intervals. Methods whose names start with ``_`` are
+    internal.
 
     The methods compute without plotting by default. ``plot=True`` also draws a figure, and
-    ``plotSingularValues`` and ``scatterplotsEigenvectors`` return the figure they draw. No method calls
+    ``plot_singular_values`` and ``plot_eigenvectors`` return the figure they draw. No method calls
     ``matplotlib.pyplot.show()``: a notebook shows the figures by itself, and a script calls it once at the end.
     Plotting needs matplotlib and seaborn: ``pip install insurance-python[plot]``.
 
@@ -89,18 +91,21 @@ class SSA:
 
     Attributes
     ----------
+    data : numpy.ndarray
+        The series, a copy of the input as a 1-dimensional array of length N.
     N : int
         Number of observations.
-    mX : float
-        Mean of the series.
-    x : numpy.ndarray
-        The centred series, a (1, N) row vector.
+    mean : float
+        Mean of the series. The decomposition is of the centred series ``data - mean``.
     L : int
         Number of lags actually used.
     H : numpy.ndarray
-        Trajectory (Hankel) matrix of the centred series.
-    U, S, V : numpy.ndarray
-        Singular value decomposition of ``H``: ``H = U @ S @ V.T``.
+        Trajectory (Hankel) matrix of the centred series, with ``L + 1`` rows.
+    singular_values : numpy.ndarray
+        Singular values of ``H``, largest first, one per eigen-triple.
+    U, V : numpy.ndarray
+        Left and right singular vectors of ``H``, one column per eigen-triple:
+        ``H = U @ np.diag(singular_values) @ V.T``. The columns of ``U`` are the eigenvectors.
 
     Raises
     ------
@@ -135,11 +140,11 @@ class SSA:
     
         # Random numbers for the residual bootstrap of forecast (None, an integer seed or a numpy.random.Generator;
         # None uses NumPy's global random state, so np.random.seed still works)
-        self.generator = as_generator(rng)
+        self._generator = as_generator(rng)
         if not isinstance(x, np.ndarray):
             raise TypeError(f"Expected input to be a numpy.ndarray, but got {type(x).__name__}")
 
-        self.mustBeNumericArray(x)
+        self._check_numeric(x)
 
         if x.ndim == 1:
             x = x[np.newaxis, :]  # ensure row vector
@@ -147,8 +152,9 @@ class SSA:
             x = x.T  # transpose to row vector
 
         self.N = x.size
+        self.data = np.array(x, dtype=float).ravel() # a copy of the input as a 1-dimensional array
 
-        self.mX = np.mean(x)
+        self.mean = np.mean(x)
         
         x = x - np.mean(x) 
         
@@ -156,22 +162,21 @@ class SSA:
         if lags is None:
             lags = int(np.floor(self.N/2))
         
-        lags = self.validateL0(lags)
+        lags = self._check_lags(lags)
         
-        Hx = self.embedding(x,lags)
+        Hx = self._embedding(x,lags)
         
         U, S, V = np.linalg.svd(Hx,full_matrices=False)
         Vt = V.transpose()
-        S = np.diag(S)
         self.L = lags
-        self.x = x
+        self._x = x # the centred series as a (1, N) row vector, the form the internal methods work on
         self.U = U
-        self.S = S
+        self.singular_values = S
         self.V = Vt
-        self.H = Hx 
+        self.H = Hx
 
 
-    def mustBeNumericArray(self, x:np.ndarray)-> bool:
+    def _check_numeric(self, x:np.ndarray)-> bool:
         """
         Check that ``x`` is a numeric numpy vector.
 
@@ -198,7 +203,7 @@ class SSA:
 
         return True
     
-    def validateL0(self, lags: int)->int:
+    def _check_lags(self, lags: int)->int:
         """
         Check the number of lags, ``lags``, and return it as an int.
 
@@ -212,7 +217,7 @@ class SSA:
             If ``lags`` is below 1.
         """
 
-        # Check if lags is an integer. Numpy integers, such as the best_L0 returned by crossval_L0, are integers too
+        # Check if lags is an integer. NumPy integers are integers too
         if isinstance(lags, bool) or not isinstance(lags, (int, np.integer)):
             raise TypeError("lags is not an integer")
 
@@ -231,7 +236,7 @@ class SSA:
 
         return L
                 
-    def embedding(self, x: np.ndarray, lags: int)-> np.ndarray:
+    def _embedding(self, x: np.ndarray, lags: int)-> np.ndarray:
         """
         Trajectory (Hankel) matrix of a series.
 
@@ -271,15 +276,15 @@ class SSA:
         numpy.ndarray
             The reconstructed series, shape (N,), with the mean added back.
         """
-        r = self.validateR0(r0)
-        Sr = np.diag(self.S)
+        r = self._check_r0(r0)
+        Sr = self.singular_values
         Sr = np.diag(Sr[r].flatten())
         y = self.U[:,r.flatten()] @ Sr @ self.V[:,r.flatten()].transpose()
-        y = self.hankelization(y)     
-        y = y + self.mX
+        y = self._hankelization(y)     
+        y = y + self.mean
         return np.asarray(y).ravel()
     
-    def validateR0(self, r0: npt.ArrayLike)-> np.ndarray:
+    def _check_r0(self, r0: npt.ArrayLike)-> np.ndarray:
         """
         Check ``r0`` and turn it into 0-based eigen-triple indices.
 
@@ -316,50 +321,34 @@ class SSA:
         if np.ndim(r0) == 0: # Scalar: use the first r0 eigen-triples
             if r0_arr[0] < 1:
                 raise ValueError("A scalar r0 is the number of eigen-triples and must be at least 1")
-            self.checkMaxSingularValues(r0_arr)
+            self._check_max_eigen_triples(r0_arr)
             return np.arange(0, int(r0_arr[0]))[np.newaxis,:]
 
         # Array: 0-based indices of the eigen-triples. The highest allowed index is L - 1, so at most the first L of the
         # L + 1 eigen-triples can be used: the same limit as a scalar r0, and as the MATLAB original (1-based indices up to L).
-        # Selecting all L + 1 makes nu2 = 1 in forecastRecursive, and the forecast is made of rounding errors.
+        # Selecting all L + 1 makes nu2 = 1 in _forecast_recursive, and the forecast is made of rounding errors.
         # U always has at least L columns (L <= N/2), so this bound also covers the case where there are only L eigen-triples.
         max_index = self.L - 1
         if np.max(r0_arr) > max_index:
             raise ValueError(f"r0 contains index {int(np.max(r0_arr))}, but the eigen-triples that can be used are numbered 0 to {max_index}")
         return r0_arr.astype(int).reshape(1, -1)
         
-    def checkMaxSingularValues(self, r0: int | np.ndarray | None =None)-> list[Any]:
+    def _check_max_eigen_triples(self, r0: np.ndarray) -> None:
         """
         Check that ``r0`` uses at most ``L`` eigen-triples.
 
         The recursive forecast needs the last unit vector to lie outside the space spanned by the selected
         eigenvectors, which fails when all ``L + 1`` are selected.
 
-        Returns
-        -------
-        list
-            ``[True, L]``: the check passed, and the largest number of eigen-triples allowed.
-
         Raises
         ------
         ValueError
             If the largest value in ``r0`` is above ``L``.
         """
-        max_singular_values = self.L
-        ft = False
-        if r0 is None:
-            ft = True
-            return [ft, max_singular_values]    
-        
         if np.max(r0)>self.L:
-                raise ValueError(f"r0 must be at most L = {self.L}: the SSA recursive forecast needs the last unit vector e_{self.L + 1} "
-                                    f"to lie outside the space spanned by the selected left singular vectors (the eigenvectors), "
-                                    f"which fails when all {self.L + 1} are selected. Got {int(np.max(r0))}")
-        else:
-            ft = True 
-
-        return [ft, max_singular_values]        
-    
+            raise ValueError(f"r0 must be at most L = {self.L}: the SSA recursive forecast needs the last unit vector e_{self.L + 1} "
+                             f"to lie outside the space spanned by the selected left singular vectors (the eigenvectors), "
+                             f"which fails when all {self.L + 1} are selected. Got {int(np.max(r0))}")
 
     def grouping(self, G: np.ndarray, *, plot: bool = False)-> np.ndarray:
         """
@@ -381,19 +370,19 @@ class SSA:
         -------
         numpy.ndarray
             One row per group. The components are those of the centred series: if every eigen-triple belongs to a
-            group, ``y.sum(axis=0) + mX`` is the original series.
+            group, ``y.sum(axis=0) + mean`` is the original series.
         """
-        G = self.validateG0(G)
+        G = self._check_groups(G)
         m = int(np.max(G))
         n = self.U.shape[0] + self.V.shape[0] - 1
         y = np.zeros((m, n))
         allPos = np.array(range(0, self.L + 1))
         for ii in range(1, m+1):
             tmp_pos = allPos[G == ii] 
-            tmp_d = np.diag(self.S)[np.newaxis,]
+            tmp_d = self.singular_values[np.newaxis,]
             tmp_u = self.U[:, tmp_pos] * tmp_d[0,tmp_pos] # scale each column of U by its singular value
             tmp_y = tmp_u @ self.V[:,tmp_pos].transpose()
-            y[ii-1, :] = self.hankelization(tmp_y) # the mean is not added, so that the components add up to the centred series
+            y[ii-1, :] = self._hankelization(tmp_y) # the mean is not added, so that the components add up to the centred series
 
 
         if plot:
@@ -432,14 +421,14 @@ class SSA:
         z = self.reconstruction(r)
         z_len = z.size
         zt = z[:, np.newaxis]  # Reshape to column vector
-        xt = (self.x + self.mX).transpose()  # Reshape to column vector
+        xt = (self._x + self.mean).transpose()  # Reshape to column vector
         
         # Compute residuals using OLS
         beta = np.linalg.lstsq(np.hstack((np.ones((z_len, 1)), zt)), xt, rcond=None)[0]
         
         ols_res = (xt - np.hstack((np.ones((z_len, 1)), zt)) @ beta).flatten()
         # True bootstrapping
-        random_indices = self.generator.integers(0, z_len, size=(m, z_len))
+        random_indices = self._generator.integers(0, z_len, size=(m, z_len))
         R = ols_res[random_indices]
         Rz = R + np.tile(z, (m, 1))
         return np.asarray(Rz)
@@ -480,37 +469,37 @@ class SSA:
 
         if isinstance(M, bool) or not isinstance(M, (int, np.integer)) or M < 0:
             raise ValueError(f"M must be a non-negative integer. Got {M!r}")
-        r = self.validateR0(r0) 
+        r = self._check_r0(r0) 
         
         P = self.U[:, r.flatten()] 
         
-        xM = self.forecastRecursive(self.x, P, M)
-        xM = xM + self.mX
+        xM = self._forecast_recursive(self._x, P, M)
+        xM = xM + self.mean
 
         if n_samples is not None:
             xSamp = np.zeros((n_samples, np.max(xM.shape)))
             xR = self.bootstrap(r.flatten(), n_samples)
-            xR = xR - self.mX
+            xR = xR - self.mean
 
             for ii in range(0, n_samples):
-                tmpZ = self.embedding(xR[ii, :][np.newaxis,:], self.L)
+                tmpZ = self._embedding(xR[ii, :][np.newaxis,:], self.L)
                 tmpU, _, _ = np.linalg.svd(tmpZ, full_matrices=False)
                 tmpP = tmpU[:, r.flatten()]
-                xSamp[ii, :] = self.forecastRecursive(xR[ii, :][np.newaxis,:], tmpP, M)
+                xSamp[ii, :] = self._forecast_recursive(xR[ii, :][np.newaxis,:], tmpP, M)
 
             xSamp = xSamp[:, xSamp.shape[1] - M:] # the last M columns; xSamp[:, -M:] would keep every column when M = 0
             xCi = np.percentile(xSamp, [97.5, 2.5], axis=0)
-            xCi = xCi + self.mX
-            xSamp = xSamp + self.mX
+            xCi = xCi + self.mean
+            xSamp = xSamp + self.mean
 
             if plot:
-                # Assuming self.x, self.mX, xSamp, and M are defined
-                inSamp = int(np.floor(0.1 * np.max(self.x.shape)))
+                # Assuming self._x, self.mean, xSamp, and M are defined
+                inSamp = int(np.floor(0.1 * np.max(self._x.shape)))
                 Dy = np.arange(1, inSamp + 1)
                 Dn = np.arange(inSamp + 1, inSamp + M + 1)
                 
                 # Historical data
-                yHist = np.vstack((Dy, self.x[0, -inSamp:] + self.mX)).T
+                yHist = np.vstack((Dy, self._x[0, -inSamp:] + self.mean)).T
                 
                 # Forecast data (mean of samples)
                 yFore = np.vstack((Dn, xSamp)).T
@@ -539,7 +528,7 @@ class SSA:
 
         return SSAForecast(xM[0, :self.N], xM[0, self.N:], None, None, None)
 
-    def forecastRecursive(self, y: np.ndarray, P: np.ndarray, M: int)-> np.ndarray:
+    def _forecast_recursive(self, y: np.ndarray, P: np.ndarray, M: int)-> np.ndarray:
         """
         Forecast a series ``M`` periods ahead with the linear recurrent formula.
 
@@ -564,9 +553,9 @@ class SSA:
         """
         L1 = P[:-1, :].shape[0]
         y_len = y.shape[1]
-        Hx = self.embedding(y, L1)
+        Hx = self._embedding(y, L1)
         Xhat = P @ P.T @ Hx  # project H on basis vectors
-        Y = self.hankelization(Xhat)  # hankelization
+        Y = self._hankelization(Xhat)  # hankelization
 
         # apply recursion
         nu2 = np.sum(P[-1, :]**2)
@@ -586,7 +575,7 @@ class SSA:
 
         return yNew
 
-    def plotSingularValues(self, n_values: int | None = None, kind: str = 'double') -> Any:
+    def plot_singular_values(self, n_values: int | None = None, kind: str = 'double') -> Any:
         """
         Plot the singular values and their cumulative share of the variance.
 
@@ -616,9 +605,9 @@ class SSA:
         if n_values is None:
             n_values = min(self.L, 30)
         
-        n_values = self.validateNumVal(n_values)
+        n_values = self._check_n_values(n_values)
         
-        D = np.diag(self.S)
+        D = self.singular_values
         Drel = np.cumsum(D**2) / np.sum(D**2) # Variance explained is proportional to the squared singular values
 
         # make plot
@@ -677,7 +666,7 @@ class SSA:
         """
 
         # Validate G0
-        G = self.validateG0(G)
+        G = self._check_groups(G)
         
         Y = self.grouping(G)
         n_obs = Y.shape[1]  # nobs: number of observations; nvar: number of variables
@@ -706,7 +695,7 @@ class SSA:
 
         return np.asarray(C)
 
-    def scatterplotsEigenvectors(self, G: np.ndarray) -> Any:
+    def plot_eigenvectors(self, G: np.ndarray) -> Any:
         """
         Plot pairs of eigenvectors to show the periodicity of their component.
 
@@ -722,7 +711,7 @@ class SSA:
         matplotlib.figure.Figure
             The new figure. In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
         """
-        self.validateG0(G)
+        self._check_groups(G)
         
         len_g = np.max(G.shape)
         max_group = int(np.max(G))
@@ -771,17 +760,17 @@ class SSA:
             Its total RMSE.
         """
 
-        numInSamp = self.validateQInSample(in_sample_share)
-        X0 = self.x + self.mX
+        numInSamp = self._check_in_sample_share(in_sample_share)
+        X0 = self._x + self.mean
 
         inX = X0[0, :numInSamp][np.newaxis, :]
         outX = X0[0, numInSamp:][np.newaxis, :]
-        # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning,
+        # L may be more than half the in-sample length. Reduce it as _check_lags would, but without its warning,
         # which is meant for the lags that the user chose
         lags = min(self.L, numInSamp // 2)
-        tmpSSA = SSA(inX, lags, rng=self.generator)
+        tmpSSA = SSA(inX, lags, rng=self._generator)
 
-        [ft, max_r0] = tmpSSA.checkMaxSingularValues()
+        max_r0 = tmpSSA.L # the largest number of eigen-triples the recursive forecast can use
 
         array_test = np.floor(np.linspace(2, max_r0, n_tests)).astype(int)[:, np.newaxis]
 
@@ -820,7 +809,7 @@ class SSA:
         return best_r0, best_rmse
 
 
-    def crossval_L0(self, r0:npt.ArrayLike, in_sample_share: float = 0.9, n_tests: int = 100, *, plot: bool = False)-> tuple[int, float]:
+    def crossval_lags(self, r0:npt.ArrayLike, in_sample_share: float = 0.9, n_tests: int = 100, *, plot: bool = False)-> tuple[int, float]:
         """
         Choose the number of lags by cross-validation.
 
@@ -844,30 +833,30 @@ class SSA:
 
         Returns
         -------
-        best_L0 : int
+        best_lags : int
             Number of lags with the lowest total RMSE.
         best_rmse : float
             Its total RMSE.
         """
 
-        r0 = self.validateR0(r0)
-        numInSamp = self.validateQInSample(in_sample_share)
-        X0 = self.x + self.mX
+        r0 = self._check_r0(r0)
+        numInSamp = self._check_in_sample_share(in_sample_share)
+        X0 = self._x + self.mean
 
         inX = X0[0, :numInSamp][np.newaxis, :]
         outX = X0[0,numInSamp:][np.newaxis, :]
         
-        max_L0 = int(numInSamp // 2)
+        max_lags = int(numInSamp // 2)
 
-        min_L0 = np.max(r0)+1
+        min_lags = np.max(r0)+1
 
-        array_test = np.floor(np.linspace(min_L0, max_L0, n_tests)).astype(int)[:, np.newaxis]
+        array_test = np.floor(np.linspace(min_lags, max_lags, n_tests)).astype(int)[:, np.newaxis]
 
         inErr = np.zeros((n_tests,1))
         outErr = np.zeros((n_tests,1))
 
         for ii in range(0, n_tests):
-            tmpSSA = SSA(inX, int(array_test[ii,0]), rng=self.generator)
+            tmpSSA = SSA(inX, int(array_test[ii,0]), rng=self._generator)
         
             # In-sample reconstruction error
             tmpX_in = tmpSSA.reconstruction(r0)
@@ -880,7 +869,7 @@ class SSA:
         totErr = (1 - in_sample_share) * inErr + in_sample_share * outErr
 
         best_idx = np.argmin(totErr)
-        best_L0 = int(array_test[best_idx,0])
+        best_lags = int(array_test[best_idx,0])
         best_rmse = float(totErr[best_idx, 0])
 
         if plot:
@@ -901,7 +890,7 @@ class SSA:
             plt.xlim([array_test[0, 0], array_test[-1, 0]]) # plain numbers: NumPy deprecates turning 1-element arrays into numbers
             plt.tight_layout()
 
-        return best_L0, best_rmse
+        return best_lags, best_rmse
 
 
     def backtest(self, r0:npt.ArrayLike, in_sample_share:npt.ArrayLike)-> tuple[np.ndarray, np.ndarray]:
@@ -928,10 +917,10 @@ class SSA:
             The forecasts for the smallest in-sample share, one per out-of-sample period.
         """
         # Validate inputs
-        r0 = self.validateR0(r0)
+        r0 = self._check_r0(r0)
         in_sample_share = np.atleast_1d(np.asarray(in_sample_share, dtype=float))
         for q in in_sample_share:
-            self.validateQInSample(float(q))
+            self._check_in_sample_share(float(q))
 
         lenqInSample = np.max(in_sample_share.shape)
         testRMSE = np.zeros(lenqInSample)
@@ -943,19 +932,19 @@ class SSA:
         for idx, q in enumerate(in_sample_share):
             inSampObs = int(np.floor(q * numObs))
             outSampObs = numObs-inSampObs
-            inX = self.x[:, :inSampObs] + self.mX
-            outX = self.x[:, inSampObs:]
-            # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning
-            mySSA = SSA(inX, min(self.L, inSampObs // 2), rng=self.generator)
+            inX = self._x[:, :inSampObs] + self.mean
+            outX = self._x[:, inSampObs:]
+            # L may be more than half the in-sample length. Reduce it as _check_lags would, but without its warning
+            mySSA = SSA(inX, min(self.L, inSampObs // 2), rng=self._generator)
             # SSA forecasting
             xF_SSA = mySSA.forecast(r0, outSampObs, n_samples=None).forecast # bootstrap intervals are not needed here
-            testRMSE[idx] = np.sqrt(np.mean((outX + self.mX - xF_SSA) ** 2))
+            testRMSE[idx] = np.sqrt(np.mean((outX + self.mean - xF_SSA) ** 2))
             if outSampObs == maxOutSamp: # keep the forecast of the longest out-of-sample period
                 xF = xF_SSA
 
         return testRMSE, xF
 
-    def validateQInSample(self, in_sample_share: float)-> int:
+    def _check_in_sample_share(self, in_sample_share: float)-> int:
         """
         Check the in-sample share and return the number of in-sample observations.
 
@@ -973,7 +962,7 @@ class SSA:
                              f"at least 2 must be in-sample and at least 1 out-of-sample")
         return numInSamp
 
-    def validateNumVal(self, n_values:int)-> int:
+    def _check_n_values(self, n_values:int)-> int:
         """
         Check that the number of singular values to plot is an integer from 1 to ``L`` and return it as an int.
 
@@ -996,7 +985,7 @@ class SSA:
 
         return int(n_values)
 
-    def validateG0(self, G0: np.ndarray)-> np.ndarray:
+    def _check_groups(self, G0: np.ndarray)-> np.ndarray:
         """
         Check a grouping array ``G0`` and return it.
 
@@ -1012,16 +1001,16 @@ class SSA:
             raise ValueError("G0 must be a non-empty, positive, numeric array or number")
         if not isinstance(G0, np.ndarray):
             raise TypeError(f"G0 must be a numpy array. Got {type(G0).__name__}")
-        # grouping, wcorrelation and scatterplotsEigenvectors index G0 as a 1-dimensional array
+        # grouping, wcorrelation and plot_eigenvectors index G0 as a 1-dimensional array
         if G0.ndim != 1:
             raise ValueError(f"G0 must be a one-dimensional array. Got an array of shape {G0.shape}")
 
         # Is G0 non-negative
-        if not self.mustBePositive(G0):
+        if not self._check_positive(G0):
             raise ValueError("G0 must be a non-empty, positive, numeric array or number")
 
-        self.checkMaxSingularValues(G0)
-        self.noGaps(G0)
+        self._check_max_eigen_triples(G0)
+        self._check_no_gaps(G0)
 
         # G0 has L + 1 elements, but there are only U.shape[1] eigen-triples when N - L < L + 1
         if np.any(np.ravel(G0)[self.U.shape[1]:] != 0):
@@ -1033,7 +1022,7 @@ class SSA:
             raise ValueError("length(G0) must be equal to the embedding dimension L + 1")
 
 
-    def mustBePositive(self, value: int | np.ndarray)-> bool:
+    def _check_positive(self, value: int | np.ndarray)-> bool:
         """
         Check that an integer, or every element of an array, is non-negative.
 
@@ -1058,7 +1047,7 @@ class SSA:
             raise TypeError("Input must be an integer or a numpy array of numbers.")
         return True
 
-    def noGaps(self, G0: np.ndarray) -> None:
+    def _check_no_gaps(self, G0: np.ndarray) -> None:
         """
         Check that the group numbers in ``G0`` run from 1 to their maximum without gaps.
 
@@ -1074,7 +1063,7 @@ class SSA:
             if i_number not in presentNumbers:
                 raise ValueError("G0 must not have any gaps.")
 
-    def hankelization(self, Y: np.ndarray) -> np.ndarray:
+    def _hankelization(self, Y: np.ndarray) -> np.ndarray:
         """
         Diagonal averaging of a matrix into a series.
 

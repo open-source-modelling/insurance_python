@@ -74,10 +74,10 @@ The models are now one installable Python package, `insurance-python`, imported 
   | `SSA.forecast` | `num_samp` | `n_samples` |
   | `SSA.plotSingularValues` | `num_values` | `n_values` |
   | `SSA.crossval_r0`, `SSA.crossval_L0`, `SSA.backtest` | `qInSample`, `numTest` | `in_sample_share`, `n_tests` |
-- The `SSA` methods `grouping`, `wcorrelation`, `forecast`, `crossval_r0` and `crossval_L0` no longer plot by
+- The `SSA` methods `grouping`, `wcorrelation`, `forecast`, `crossval_r0` and `crossval_lags` no longer plot by
   default. The `display="on"`/`"off"` argument is replaced by a keyword-only `plot=False`. No method calls
-  `plt.show()` any more, which used to stop a script until each window was closed. `plotSingularValues` and
-  `scatterplotsEigenvectors` return the figure they draw, and the `display` argument of `plotSingularValues`
+  `plt.show()` any more, which used to stop a script until each window was closed. `plot_singular_values` and
+  `plot_eigenvectors` return the figure they draw, and the `display` argument of `plot_singular_values`
   (the kind of plot) is renamed `kind`.
 - `nss_fit(maturities, rates, *, start=None)` takes the data first and an optional starting point, instead of six
   starting values before the data. Without `start` it chooses one from the data and tries several shape parameters.
@@ -149,6 +149,26 @@ The old names were removed; code that uses them needs the new names.
 method `BrownianMotion.generate_weiner_process` is now `generate_wiener_process`, and
 `ZeroCouponBond.price_Vasicek_Two_Factor` is now `price`.
 
+The public methods and attributes of `SSA` were renamed to snake_case, and its internal checks and helpers now
+start with an underscore, so the API reference shows only what users call:
+
+| Old name | New name |
+|----------|----------|
+| `SSA.plotSingularValues` | `SSA.plot_singular_values` |
+| `SSA.scatterplotsEigenvectors` | `SSA.plot_eigenvectors` |
+| `SSA.crossval_L0` | `SSA.crossval_lags` |
+| `SSA.mX` | `SSA.mean` |
+| `SSA.S`, a diagonal matrix | `SSA.singular_values`, a 1-dimensional array (`np.diag(SSA.S)` before) |
+| `SSA.x`, the centred series as a (1, N) row vector | `SSA.data`, the input as a 1-dimensional array (the centred series is `data - mean`) |
+| `SSA.embedding`, `SSA.hankelization`, `SSA.forecastRecursive` | internal (`_embedding`, `_hankelization`, `_forecast_recursive`) |
+| `SSA.mustBeNumericArray`, `validateL0`, `validateR0`, `validateQInSample`, `validateNumVal`, `validateG0`, `mustBePositive`, `noGaps` | internal checks (`_check_numeric`, `_check_lags`, `_check_r0`, `_check_in_sample_share`, `_check_n_values`, `_check_groups`, `_check_positive`, `_check_no_gaps`) |
+| `SSA.checkMaxSingularValues` | removed; it returned `[True, L]` or raised, and `L` is an attribute |
+| `SSA.generator` | internal (`_generator`) |
+| `mlag`, `lam` in `resampling.bootstrap` | internal (`_mlag`, `_lam`), helpers of `optimal_block_length` |
+
+`SSA` keeps ten public methods: `reconstruction`, `forecast`, `grouping`, `wcorrelation`, `bootstrap`,
+`plot_singular_values`, `plot_eigenvectors`, `crossval_r0`, `crossval_lags` and `backtest`.
+
 ### Where the old files went
 
 | Old file | New module |
@@ -174,9 +194,9 @@ method `BrownianMotion.generate_weiner_process` is now `generate_wiener_process`
 
 - `simulate_dothan_one_factor` raises a `ValueError` when `T` or `dt` is not positive. A negative `T` with a
   negative `dt` used to give `NaN` rates, and `dt = 0` a `ZeroDivisionError`.
-- `SSA.plotSingularValues` raises a clear error when `n_values` is not an integer from 1 to `L`. Zero or a
+- `SSA.plot_singular_values` raises a clear error when `n_values` is not an integer from 1 to `L`. Zero or a
   negative number used to fail with an unrelated NumPy error.
-- `SSA.grouping`, `SSA.wcorrelation` and `SSA.scatterplotsEigenvectors` raise a `ValueError` for a grouping array
+- `SSA.grouping`, `SSA.wcorrelation` and `SSA.plot_eigenvectors` raise a `ValueError` for a grouping array
   that is not one-dimensional, instead of an `IndexError`.
 - `SSA.crossval_r0` and `SSA.backtest` no longer warn that `lags` was reduced for the in-sample part. The results are
   the same.

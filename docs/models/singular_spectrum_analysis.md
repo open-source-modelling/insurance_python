@@ -21,6 +21,20 @@ cross-validation. The methods compute without plotting by default; pass `plot=Tr
 No method calls `matplotlib.pyplot.show()`, so a script calls it once at the end, while a notebook shows the
 figures by itself. Plotting needs the `plot` extra: `pip install insurance-python[plot]`.
 
+| Method | What it does |
+|--------|--------------|
+| `reconstruction(r0)` | the signal from the chosen eigen-triples |
+| `forecast(r0, M, n_samples)` | the forecast `M` periods ahead, with bootstrap intervals, as an [`SSAForecast`][insurance_python.SSAForecast] |
+| `grouping(G)` | the components for a grouping of the eigen-triples |
+| `wcorrelation(G)` | the w-correlation of the components, to check that they are separable |
+| `plot_singular_values(n_values, kind)` | the singular values and their share of the variance |
+| `plot_eigenvectors(G)` | pairs of eigenvectors, to find oscillations |
+| `crossval_r0()`, `crossval_lags(r0)` | the number of eigen-triples, or of lags, by cross-validation |
+| `backtest(r0, in_sample_share)` | out-of-sample errors of the forecast |
+| `bootstrap(r, m)` | bootstrap copies of the series, from which `forecast` draws its intervals |
+
+The attributes `data`, `N`, `mean`, `L`, `H`, `singular_values`, `U` and `V` hold the series and its decomposition.
+
 ## Example
 
 A trend plus a 12-month cycle with noise, reconstructed from the 3 leading eigen-triples and forecast 12 periods

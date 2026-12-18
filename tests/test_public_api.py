@@ -73,7 +73,7 @@ def test_import_does_not_need_plotting_libraries():
         "import numpy as np\n"
         "s = insurance_python.SSA(np.sin(np.arange(100) / 5), 24)\n"
         "try:\n"
-        "    s.plotSingularValues()\n"
+        "    s.plot_singular_values()\n"
         "except ImportError as e:\n"
         "    assert 'insurance-python[plot]' in str(e), e\n"
         "else:\n"
@@ -191,3 +191,16 @@ def test_invalid_n_paths_raises(name, n_paths, error):
 def test_n_paths_accepts_numpy_integers():
     simulate, _ = PATH_SIMULATORS["simulate_black_scholes"]
     assert simulate(rng=0, n_paths=np.int64(2))["Price"].shape == (5, 2)
+
+
+# SSA used to show its internal checks as public methods. A new public method must be added here on purpose
+def test_ssa_public_methods():
+    public = sorted(name for name in dir(insurance_python.SSA) if not name.startswith("_"))
+    assert public == ["backtest", "bootstrap", "crossval_lags", "crossval_r0", "forecast", "grouping",
+                      "plot_eigenvectors", "plot_singular_values", "reconstruction", "wcorrelation"]
+
+# The helpers of optimal_block_length are internal
+def test_bootstrap_helpers_are_internal():
+    from insurance_python.resampling import bootstrap
+    assert not hasattr(bootstrap, "mlag") and not hasattr(bootstrap, "lam")
+    assert callable(bootstrap._mlag) and callable(bootstrap._lam)

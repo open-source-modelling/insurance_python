@@ -4,7 +4,7 @@ import pytest
 import importlib
 
 from insurance_python import optimal_block_length
-from insurance_python.resampling.bootstrap import lam, mlag
+from insurance_python.resampling.bootstrap import _lam as lam, _mlag as mlag
 
 
 #Test lam output type
@@ -149,10 +149,10 @@ def reference_M(x):
 def test_lag_cutoff_matches_reference_rule(monkeypatch):
     sbc = importlib.import_module("insurance_python.resampling.bootstrap")
     seen = []
-    def spy_lam(x): # optimal_block_length calls lam(kk/M) with kk = -M..M, which reveals M
+    def spy_lam(x): # optimal_block_length calls _lam(kk/M) with kk = -M..M, which reveals M
         seen.append((len(x) - 1) // 2)
         return lam(x)
-    monkeypatch.setattr(sbc, "lam", spy_lam)
+    monkeypatch.setattr(sbc, "_lam", spy_lam)
     rng = np.random.default_rng(0)
     for n in range(12, 26):
         for _ in range(150):
