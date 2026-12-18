@@ -7,13 +7,13 @@ from collections.abc import Sequence
 
 __all__ = ["nss_curve", "nss_loss", "nss_fit"]
 
-def nss_curve(T: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float)-> np.ndarray:
+def nss_curve(maturities: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float)-> np.ndarray:
     """
-    Nelson-Siegel-Svensson rates at the maturities ``T``.
+    Nelson-Siegel-Svensson rates at ``maturities``.
 
     Parameters
     ----------
-    T : array_like
+    maturities : array_like
         Maturities, in years, at which to calculate the rates.
     beta0 : float
         Level factor: the long-term rate.
@@ -31,8 +31,7 @@ def nss_curve(T: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3:
     Returns
     -------
     numpy.ndarray
-        The rates at the maturities ``T``, with the shape of ``T``. At ``T = 0`` the rate is the limit
-        ``beta0 + beta1``.
+        The rates at ``maturities``, with the same shape. At maturity 0 the rate is the limit ``beta0 + beta1``.
 
     Notes
     -----
@@ -49,21 +48,21 @@ def nss_curve(T: npt.ArrayLike, beta0: float, beta1: float, beta2: float, beta3:
     >>> nss_curve(np.array([0, 1, 5, 10]), 0.04, -0.02, 0.01, 0.005, 2.0, 8.0).round(6)
     array([0.02    , 0.026353, 0.036549, 0.039368])
     """
-    T = np.asarray(T, dtype=float)
+    maturities = np.asarray(maturities, dtype=float)
 
     def slope_loading(lam:float)-> np.ndarray:
-        # (1 - exp(-T/lam)) / (T/lam), which tends to 1 as T tends to 0
-        x = T / lam
+        # (1 - exp(-t/lam)) / (t/lam), which tends to 1 as the maturity t tends to 0
+        x = maturities / lam
         with np.errstate(divide="ignore", invalid="ignore"):
             return np.where(x == 0, 1.0, (1 - np.exp(-x)) / x)
 
     alpha1 = slope_loading(lambda0)
-    alpha2 = alpha1 - np.exp(-T/lambda0)
-    alpha3 = slope_loading(lambda1) - np.exp(-T/lambda1)
+    alpha2 = alpha1 - np.exp(-maturities/lambda0)
+    alpha3 = slope_loading(lambda1) - np.exp(-maturities/lambda1)
 
     return beta0 + beta1*alpha1 + beta2*alpha2 + beta3*alpha3
 
-def nss_loss(params: Sequence[float] | np.ndarray, TimeVec: npt.ArrayLike, YieldVec: npt.ArrayLike)-> float:
+def nss_loss(params: Sequence[float] | np.ndarray, maturities: npt.ArrayLike, rates: npt.ArrayLike)-> float:
     """
     Sum of squared differences between the Nelson-Siegel-Svensson curve and observed rates.
 
@@ -73,9 +72,9 @@ def nss_loss(params: Sequence[float] | np.ndarray, TimeVec: npt.ArrayLike, Yield
     ----------
     params : sequence of float
         The six parameters in the order ``(beta0, beta1, beta2, beta3, lambda0, lambda1)``.
-    TimeVec : array_like
-        The n maturities at which the rates ``YieldVec`` were observed.
-    YieldVec : array_like
+    maturities : array_like
+        The n maturities, in years, at which ``rates`` were observed.
+    rates : array_like
         The n observed rates.
 
     Returns
@@ -93,9 +92,9 @@ def nss_loss(params: Sequence[float] | np.ndarray, TimeVec: npt.ArrayLike, Yield
     0.0
     """
 
-    return float(np.sum((nss_curve(TimeVec, params[0], params[1], params[2], params[3], params[4], params[5])-YieldVec)**2))
+    return float(np.sum((nss_curve(maturities, params[0], params[1], params[2], params[3], params[4], params[5])-rates)**2))
 
-def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, TimeVec: npt.ArrayLike, YieldVec: npt.ArrayLike) -> np.ndarray:
+def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: float, lambda1: float, maturities: npt.ArrayLike, rates: npt.ArrayLike) -> np.ndarray:
     """
     Fit the Nelson-Siegel-Svensson parameters to observed rates.
 
@@ -116,9 +115,9 @@ def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: flo
         Starting value of the first shape parameter, which sets where the first hump lies. It must be positive.
     lambda1 : float
         Starting value of the second shape parameter, which sets where the second hump lies. It must be positive.
-    TimeVec : array_like
-        The n maturities at which the rates ``YieldVec`` were observed.
-    YieldVec : array_like
+    maturities : array_like
+        The n maturities, in years, at which ``rates`` were observed.
+    rates : array_like
         The n observed rates.
 
     Returns
@@ -156,7 +155,7 @@ def nss_fit(beta0: float, beta1: float, beta2: float, beta3: float, lambda0: flo
     """
 
     bounds = [(None, None)] * 4 + [(1e-6, None)] * 2 # the shape parameters lambda0 and lambda1 must be positive
-    opt_sol = minimize(nss_loss, x0=np.array([beta0, beta1, beta2, beta3, lambda0, lambda1]), args = (TimeVec, YieldVec), method="Nelder-Mead", bounds = bounds)
+    opt_sol = minimize(nss_loss, x0=np.array([beta0, beta1, beta2, beta3, lambda0, lambda1]), args = (maturities, rates), method="Nelder-Mead", bounds = bounds)
     if (opt_sol.success):
         return np.asarray(opt_sol.x)
     else:

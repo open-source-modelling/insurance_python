@@ -9,13 +9,13 @@ from insurance_python import nss_curve, nss_fit
 import numpy as np
 
 ## Inputs
-#   - Observed yield rates (YieldVec)
-#   - Maturity of each observed yield (TimeVec)
+#   - Observed yield rates (rates)
+#   - Maturity of each observed yield (maturities)
 #   - Initial guess for parameters (beta0, beta1, beta2,beta3, lambda0 , and lambda1) 
 #   - Target maturities (TimeResultVec)
 
-TimeVec = np.array([1,2,5,10,25])
-YieldVec = np.array([0.0039, 0.0061, 0.0166, 0.0258, 0.0332])
+maturities = np.array([1,2,5,10,25])
+rates = np.array([0.0039, 0.0061, 0.0166, 0.0258, 0.0332])
 beta0   = 0.1 # initial guess
 beta1   = 0.1 # initial guess
 beta2   = 0.1 # initial guess
@@ -26,7 +26,7 @@ lambda1 = 1 # initial guess
 TimeResultVec = np.array([1,2,5,10,25,30,31]) # Maturities for yields that we are interested in
 
 ## Implementation
-OptiParam = nss_fit(beta0, beta1, beta2, beta3, lambda0, lambda1, TimeVec, YieldVec) # The Nelder-Mead simplex algorithem is used to find the parameters that result in a curve with the minimum residuals compared to the market data.
+OptiParam = nss_fit(beta0, beta1, beta2, beta3, lambda0, lambda1, maturities, rates) # The Nelder-Mead simplex algorithem is used to find the parameters that result in a curve with the minimum residuals compared to the market data.
 
 # Print the yield curve with optimal parameter to compare with the data provided
 print(nss_curve(TimeResultVec, OptiParam[0], OptiParam[1], OptiParam[2], OptiParam[3], OptiParam[4], OptiParam[5]))

@@ -36,7 +36,7 @@ class ZeroCouponBond:
             raise ValueError("The maturity of the bond must be positive")
         self._T = maturity
 
-    def price(self, r0: Sequence[float], a: Sequence[float], b: Sequence[float], sigma: Sequence[float], rho: float, T: float, dt: float, nScen: int, rng: RNGLike = None) -> float:
+    def price(self, r0: Sequence[float], a: Sequence[float], b: Sequence[float], sigma: Sequence[float], rho: float, T: float, dt: float, n_scenarios: int, rng: RNGLike = None) -> float:
         """
         Monte Carlo price of the bond.
 
@@ -49,7 +49,7 @@ class ZeroCouponBond:
         r0, a, b, sigma, rho, T, dt
             Parameters of [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor].
             ``T`` must be at least the maturity of the bond, and the maturity must be a multiple of ``dt``.
-        nScen : int
+        n_scenarios : int
             Number of scenarios. It must be at least 1.
         rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
             Source of random numbers. An integer seed or a Generator gives reproducible results without changing
@@ -65,9 +65,9 @@ class ZeroCouponBond:
         Raises
         ------
         TypeError
-            If ``nScen`` is not an integer.
+            If ``n_scenarios`` is not an integer.
         ValueError
-            If ``nScen`` is below 1, ``dt`` is not positive, ``T`` is shorter than the maturity, or the maturity is
+            If ``n_scenarios`` is below 1, ``dt`` is not positive, ``T`` is shorter than the maturity, or the maturity is
             not a multiple of ``dt``.
 
         Notes
@@ -78,10 +78,10 @@ class ZeroCouponBond:
         """
         
         generator = as_generator(rng)
-        if isinstance(nScen, bool) or not isinstance(nScen, (int, np.integer)): # the number of scenarios sizes an array
-            raise TypeError("nScen must be an integer")
-        if nScen < 1: # the mean of no scenarios would be NaN, returned with only a NumPy warning
-            raise ValueError("nScen must be at least 1")
+        if isinstance(n_scenarios, bool) or not isinstance(n_scenarios, (int, np.integer)): # the number of scenarios sizes an array
+            raise TypeError("n_scenarios must be an integer")
+        if n_scenarios < 1: # the mean of no scenarios would be NaN, returned with only a NumPy warning
+            raise ValueError("n_scenarios must be at least 1")
         if not dt > 0: # checked here because the number of steps to maturity divides by dt; this also rejects NaN
             raise ValueError("dt must be positive")
         if T < self._T and not np.isclose(T, self._T):
@@ -90,8 +90,8 @@ class ZeroCouponBond:
         if not np.isclose(steps_to_maturity * dt, self._T):
             raise ValueError("The maturity of the bond must be a multiple of dt")
 
-        discount_factors = np.zeros(nScen)
-        for i in range(nScen):
+        discount_factors = np.zeros(n_scenarios)
+        for i in range(n_scenarios):
             simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt, rng=generator)
             # The bond pays a nominal amount, so it is discounted with the nominal rate up to its maturity
             nominal_rate = simulation['Nominal Interest Rate'].to_numpy()[:steps_to_maturity + 1]

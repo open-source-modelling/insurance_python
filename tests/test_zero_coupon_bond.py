@@ -19,15 +19,15 @@ def test_zero_coupon_bond_maturity_checks():
         ZeroCouponBond(1.25).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.0, 0.0], 0.5, 2, 0.5, 1)
 
 # No scenarios used to give a NaN price with only a NumPy warning
-@pytest.mark.parametrize("nScen", [0, -5])
-def test_zero_coupon_bond_needs_at_least_one_scenario(nScen):
+@pytest.mark.parametrize("n_scenarios", [0, -5])
+def test_zero_coupon_bond_needs_at_least_one_scenario(n_scenarios):
     with pytest.raises(ValueError, match="at least 1"):
-        ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.0, 0.0], 0.5, 1, 0.1, nScen)
+        ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.0, 0.0], 0.5, 1, 0.1, n_scenarios)
 
-@pytest.mark.parametrize("nScen", [2.5, 10.0, None, True, "10"])
-def test_zero_coupon_bond_number_of_scenarios_must_be_an_integer(nScen):
-    with pytest.raises(TypeError, match="nScen must be an integer"):
-        ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.0, 0.0], 0.5, 1, 0.1, nScen)
+@pytest.mark.parametrize("n_scenarios", [2.5, 10.0, None, True, "10"])
+def test_zero_coupon_bond_number_of_scenarios_must_be_an_integer(n_scenarios):
+    with pytest.raises(TypeError, match="n_scenarios must be an integer"):
+        ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.0, 0.0], 0.5, 1, 0.1, n_scenarios)
 
 # NumPy integers are valid numbers of scenarios
 def test_zero_coupon_bond_accepts_numpy_integer_scenarios():

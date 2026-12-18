@@ -38,11 +38,11 @@ yields are needed for 1, 2, 5, 10, 25, 30 and 31 years.
 import numpy as np
 from insurance_python import nss_curve, nss_fit
 
-TimeVec = np.array([1, 2, 5, 10, 25])
-YieldVec = np.array([0.0039, 0.0061, 0.0166, 0.0258, 0.0332])
+maturities = np.array([1, 2, 5, 10, 25])
+rates = np.array([0.0039, 0.0061, 0.0166, 0.0258, 0.0332])
 
 # Initial guess for beta0, beta1, beta2, beta3, lambda0 and lambda1, then the observed data
-params = nss_fit(0.1, 0.1, 0.1, 0.1, 1, 1, TimeVec, YieldVec)
+params = nss_fit(0.1, 0.1, 0.1, 0.1, 1, 1, maturities, rates)
 
 TimeResultVec = np.array([1, 2, 5, 10, 25, 30, 31])
 print(nss_curve(TimeResultVec, *params).round(4))

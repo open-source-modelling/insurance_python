@@ -72,7 +72,7 @@ def test_crossval_L0_does_not_add_mean_twice():
 # The plotted forecast mean is the mean of the bootstrap samples
 def test_fan_chart_mean(series):
     s = SSA(series, 24, rng=1)
-    xM, xCi, xSamp = s.forecast(3, 12, num_samp=50, display="on")
+    xM, xCi, xSamp = s.forecast(3, 12, n_samples=50, display="on")
     line = [ln for ln in plt.gca().get_lines() if ln.get_label() == "Forecast Mean"][0]
     assert np.allclose(line.get_ydata(), xSamp.mean(axis=0))
 
@@ -92,7 +92,7 @@ def test_backtest(series, q):
     assert testRMSE.shape == (2, 2)
     assert xF.shape == (24, 2)
     inX = series[:96]
-    xM, _, _ = SSA(inX, 24).forecast(3, 24, num_samp=None)
+    xM, _, _ = SSA(inX, 24).forecast(3, 24, n_samples=None)
     assert np.allclose(xF[:, 0], xM[0, 96:])
 
 # Plot labels describe what is plotted: the in-sample L actually used, and which eigen-triples were used
@@ -113,7 +113,7 @@ def test_grouped_components_add_up_to_the_series(series):
     components = s.grouping(G, "off")
     assert np.allclose(components.sum(axis=0) + s.mX, series)
 
-# When L0 = N / 2 there are only L eigen-triples; index L used to raise an IndexError
+# When lags = N / 2 there are only L eigen-triples; index L used to raise an IndexError
 def test_eigen_triple_index_out_of_range_raises_value_error():
     t = np.arange(120)
     s = SSA(np.sin(t / 5.0) + t / 50, 60)
@@ -125,13 +125,13 @@ def test_eigen_triple_index_out_of_range_raises_value_error():
     with pytest.raises(ValueError, match="beyond the 60 that exist"):
         s.grouping(G, "off")
 
-# L0 = 0 used to be accepted (a window of one observation) and a negative L0 silently made positive
-@pytest.mark.parametrize("L0", [0, -10])
-def test_non_positive_L0_raises(series, L0):
+# lags = 0 used to be accepted (a window of one observation) and a negative lags silently made positive
+@pytest.mark.parametrize("lags", [0, -10])
+def test_non_positive_L0_raises(series, lags):
     with pytest.raises(ValueError, match="at least 1"):
-        SSA(series, L0)
+        SSA(series, lags)
 
-# NumPy integers used to raise "L0 is not an integer", also the best_L0 returned by crossval_L0
+# NumPy integers used to raise "lags is not an integer", also the best_L0 returned by crossval_L0
 def test_numpy_integer_L0(series):
     s = SSA(series, np.int64(24))
     assert s.L == 24
@@ -145,7 +145,7 @@ def test_forecast_with_all_eigen_triples_raises(series):
     s = SSA(series, 24)
     assert s.U.shape[1] == 25 # L < N / 2, so there are L + 1 eigen-triples
     with pytest.raises(ValueError, match="numbered 0 to 23"):
-        s.forecast(np.arange(25), 5, num_samp=None)
+        s.forecast(np.arange(25), 5, n_samples=None)
     with pytest.raises(ValueError, match="numbered 0 to 23"):
         s.reconstruction(np.arange(25))
 
@@ -155,13 +155,13 @@ def test_eigen_triple_index_L_raises(series):
     with pytest.raises(ValueError, match="numbered 0 to 23"):
         s.reconstruction(np.array([24]))
     with pytest.raises(ValueError, match="numbered 0 to 23"):
-        s.forecast(np.array([0, 24]), 5, num_samp=10)
+        s.forecast(np.array([0, 24]), 5, n_samples=10)
 
 # Indices up to L - 1, and a scalar r0 up to L, are still accepted and give a finite forecast
 def test_eigen_triple_index_L_minus_1_is_accepted(series):
     s = SSA(series, 24)
     for r0 in [np.array([0, 1, 23]), np.arange(24), 24]:
-        xM, _, _ = s.forecast(r0, 5, num_samp=None)
+        xM, _, _ = s.forecast(r0, 5, n_samples=None)
         assert np.all(np.isfinite(xM))
     assert np.allclose(s.reconstruction(np.arange(24)), s.reconstruction(24))
 
@@ -180,7 +180,7 @@ def test_forecast_recursive_rejects_vertical_basis(series, one_minus_nu2):
 def test_scalar_r0_above_L_message(series):
     s = SSA(series, 24)
     with pytest.raises(ValueError) as error:
-        s.forecast(25, 5, num_samp=None)
+        s.forecast(25, 5, n_samples=None)
     message = str(error.value)
     assert "r0 must be at most L = 24" in message
     assert "e_25" in message
@@ -191,35 +191,35 @@ def test_scalar_r0_above_L_message(series):
 # covered the history. Now there is no forecast: xM is the reconstruction and xCi and xSamp have no columns
 def test_forecast_with_zero_steps(series):
     s = SSA(series, 24, rng=0)
-    xM, xCi, xSamp = s.forecast(3, 0, num_samp=5)
+    xM, xCi, xSamp = s.forecast(3, 0, n_samples=5)
     assert np.allclose(xM, s.reconstruction(3))
     assert xCi.shape == (2, 0) and xSamp.shape == (5, 0)
-    xM, xCi, xSamp = s.forecast(3, 0, num_samp=None)
+    xM, xCi, xSamp = s.forecast(3, 0, n_samples=None)
     assert np.allclose(xM, s.reconstruction(3)) and xCi is None and xSamp is None
 
 # The bootstrap output has M columns, also for M = 1
 @pytest.mark.parametrize("M", [1, 7])
 def test_forecast_bootstrap_has_M_columns(series, M):
     s = SSA(series, 24, rng=0)
-    xM, xCi, xSamp = s.forecast(3, M, num_samp=5)
+    xM, xCi, xSamp = s.forecast(3, M, n_samples=5)
     assert xM.shape == (1, series.size + M) and xCi.shape == (2, M) and xSamp.shape == (5, M)
 
 # A negative or non-integer M used to fail with unrelated NumPy errors
 @pytest.mark.parametrize("M", [-1, 2.5, 3.0, None, True])
 def test_forecast_invalid_M_raises(series, M):
     with pytest.raises(ValueError, match="M must be a non-negative integer"):
-        SSA(series, 24).forecast(3, M, num_samp=None)
+        SSA(series, 24).forecast(3, M, n_samples=None)
 
 # The warning names N/2 (it used to say L/2) and the values involved
 def test_L0_above_half_warning_message(series):
-    with pytest.warns(UserWarning, match=r"L0 = 70 is larger than half the number of observations, N/2 = 60. Reducing it to 60"):
+    with pytest.warns(UserWarning, match=r"lags = 70 is larger than half the number of observations, N/2 = 60. Reducing it to 60"):
         assert SSA(series, 70).L == 60
 
-# L0 = None sets L to N/2
+# lags = None sets L to N/2
 def test_L0_none_is_half_the_observations(series):
     assert SSA(series, None).L == 60
 
-# qInSample = 1 used to give a NaN error (no out-of-sample data) and qInSample = 0 an IndexError (no in-sample data)
+# in_sample_share = 1 used to give a NaN error (no out-of-sample data) and in_sample_share = 0 an IndexError (no in-sample data)
 @pytest.mark.parametrize("q", [0, 1, 0.0, 1.0, -0.1, 1.5, np.nan, True, "0.5", None])
 def test_invalid_qInSample_raises(series, q):
     s = SSA(series, 24)
@@ -249,15 +249,15 @@ def test_valid_qInSample(series, q):
     assert np.isfinite(rmse_r).all() and np.isfinite(rmse_L).all() and np.isfinite(testRMSE).all()
 
 # A zero or negative number of values used to pass the check and fail later with an unrelated NumPy error
-@pytest.mark.parametrize("num_values", [0, -5])
-def test_plot_singular_values_needs_at_least_one_value(series, num_values):
-    with pytest.raises(ValueError, match="numVal must be at least 1"):
-        SSA(series, 24).plotSingularValues(num_values)
+@pytest.mark.parametrize("n_values", [0, -5])
+def test_plot_singular_values_needs_at_least_one_value(series, n_values):
+    with pytest.raises(ValueError, match="n_values must be at least 1"):
+        SSA(series, 24).plotSingularValues(n_values)
 
-@pytest.mark.parametrize("num_values", [2.5, 5.0, "5", True, np.array([5])])
-def test_plot_singular_values_needs_an_integer(series, num_values):
-    with pytest.raises(TypeError, match="numVal must be an integer"):
-        SSA(series, 24).plotSingularValues(num_values)
+@pytest.mark.parametrize("n_values", [2.5, 5.0, "5", True, np.array([5])])
+def test_plot_singular_values_needs_an_integer(series, n_values):
+    with pytest.raises(TypeError, match="n_values must be an integer"):
+        SSA(series, 24).plotSingularValues(n_values)
 
 # A 2-D grouping array used to pass the checks and fail later with an IndexError
 def test_grouping_array_must_be_one_dimensional(series):
@@ -278,7 +278,7 @@ def test_must_be_positive_checks_every_element(series):
         s.mustBePositive(np.array([[1, -2, 3]]))
     assert s.mustBePositive(np.array([[1, 2, 3]]))
 
-# crossval_r0 and backtest used to warn that L0 was reduced, although the user's L0 suits the whole series.
+# crossval_r0 and backtest used to warn that lags was reduced, although the user's lags suits the whole series.
 # They now reduce L for the shorter in-sample part themselves, which gives the same results without the warning
 def test_crossval_r0_and_backtest_do_not_warn(series):
     s = SSA(series, 60)
@@ -287,5 +287,5 @@ def test_crossval_r0_and_backtest_do_not_warn(series):
         s.crossval_r0(0.9, 5, "off")
         _, xF = s.backtest(3, np.array([0.9, 0.8]))
     # The 80% in-sample part has 96 observations, so its L is reduced to 48
-    xM, _, _ = SSA(series[:96], 48).forecast(3, 24, num_samp=None)
-    assert np.allclose(xF[:, 0], xM[0, 96:])
+    xM, _, _ = SSA(series[:96], 48).forecast(3, 24, n_samples=None)
+    assert np.allclose(xF[:, 0], xM[0, 96:])

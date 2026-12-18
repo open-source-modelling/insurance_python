@@ -45,6 +45,22 @@ The models are now one installable Python package, `insurance-python`, imported 
   `calibrate_alpha(maturities, rates, *, ufr, alpha_min=0.05, alpha_max=0.5, tau=1e-4, tol=1e-10, max_iter=1000)`.
   `SWCalibrate` took the rates first while `Galfa` and `BisectionAlpha` took the maturities first, so a call in
   the wrong order gave a wrong curve without an error.
+- Arguments were renamed to snake_case, with one name for one meaning across the package:
+
+  | Function or method | Old argument | New argument |
+  |---|---|---|
+  | `sw_calibrate`, `alpha_gap`, `calibrate_alpha` | `r`, `r_Obs` / `M`, `M_Obs` | `rates` / `maturities` |
+  | `sw_extrapolate` | `M_Target`, `M_Obs` | `target_maturities`, `maturities` |
+  | `alpha_gap`, `calibrate_alpha` | `Tau` | `tau` |
+  | `calibrate_alpha` | `xStart`, `xEnd`, `Precision`, `maxIter` | `alpha_min`, `alpha_max`, `tol`, `max_iter` |
+  | `nss_curve` | `T` | `maturities` |
+  | `nss_loss`, `nss_fit` | `TimeVec`, `YieldVec` | `maturities`, `rates` |
+  | `ZeroCouponBond.price` | `nScen` | `n_scenarios` |
+  | `correlated_brownian_motion` | `sampleSize` | `n_samples` |
+  | `SSA` | `L0` | `lags` |
+  | `SSA.forecast` | `num_samp` | `n_samples` |
+  | `SSA.plotSingularValues` | `num_values` | `n_values` |
+  | `SSA.crossval_r0`, `SSA.crossval_L0`, `SSA.backtest` | `qInSample`, `numTest` | `in_sample_share`, `n_tests` |
 - `SSA` no longer imports matplotlib and seaborn when the package is imported. They are imported when a plot is
   drawn; if they are missing, the error says to run `pip install insurance-python[plot]`.
 - Example scripts, notebooks and data files moved to `examples/<model>/` and are not part of the installed
@@ -103,11 +119,11 @@ method `BrownianMotion.generate_weiner_process` is now `generate_wiener_process`
 
 - `simulate_dothan_one_factor` raises a `ValueError` when `T` or `dt` is not positive. A negative `T` with a
   negative `dt` used to give `NaN` rates, and `dt = 0` a `ZeroDivisionError`.
-- `SSA.plotSingularValues` raises a clear error when `num_values` is not an integer from 1 to `L`. Zero or a
+- `SSA.plotSingularValues` raises a clear error when `n_values` is not an integer from 1 to `L`. Zero or a
   negative number used to fail with an unrelated NumPy error.
 - `SSA.grouping`, `SSA.wcorrelation` and `SSA.scatterplotsEigenvectors` raise a `ValueError` for a grouping array
   that is not one-dimensional, instead of an `IndexError`.
-- `SSA.crossval_r0` and `SSA.backtest` no longer warn that `L0` was reduced for the in-sample part. The results are
+- `SSA.crossval_r0` and `SSA.backtest` no longer warn that `lags` was reduced for the in-sample part. The results are
   the same.
 
 ## [1.0.0] - 2026-10-20

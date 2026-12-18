@@ -37,7 +37,7 @@ class SSA:
     SSA is a model-free technique that decomposes a series into a small number of interpretable components, such as
     a slowly varying trend, oscillations and noise. Basic SSA has four steps:
 
-    1. Embedding: the centred series is turned into its trajectory (Hankel) matrix, with ``L0 + 1`` rows.
+    1. Embedding: the centred series is turned into its trajectory (Hankel) matrix, with ``lags + 1`` rows.
     2. Singular value decomposition of the trajectory matrix. These two steps run when the object is created.
     3. Grouping of the eigen-triples, see [`grouping`][insurance_python.SSA.grouping].
     4. Diagonal averaging back to series, see [`hankelization`][insurance_python.SSA.hankelization].
@@ -56,7 +56,7 @@ class SSA:
     ----------
     x : numpy.ndarray
         The time series, a 1-dimensional array or a row or column vector.
-    L0 : int or None
+    lags : int or None
         Number of lags (window length minus 1). If it is larger than half the number of observations it is
         reduced to ``N / 2`` with a warning; None sets it to ``N / 2``.
     rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
@@ -82,9 +82,9 @@ class SSA:
     Raises
     ------
     TypeError
-        If ``x`` is not a numeric numpy array, or ``L0`` is not an integer.
+        If ``x`` is not a numeric numpy array, or ``lags`` is not an integer.
     ValueError
-        If ``x`` is not a vector, or ``L0`` is below 1.
+        If ``x`` is not a vector, or ``lags`` is below 1.
 
     References
     ----------
@@ -103,12 +103,12 @@ class SSA:
     >>> ssa = SSA(x, 24, rng=0)
     >>> print(ssa.reconstruction(3)[0, :4].round(4))
     [0.4768 0.9367 1.2629 1.3665]
-    >>> xM, xCi, xSamp = ssa.forecast(3, 4, num_samp=50)
+    >>> xM, xCi, xSamp = ssa.forecast(3, 4, n_samples=50)
     >>> xM.shape, xCi.shape, xSamp.shape
     ((1, 64), (2, 4), (50, 4))
     """
 
-    def __init__(self, x: npt.ArrayLike, L0: int | None, rng: RNGLike = None)-> None:
+    def __init__(self, x: npt.ArrayLike, lags: int | None, rng: RNGLike = None)-> None:
     
         # Random numbers for the residual bootstrap of forecast (None, an integer seed or a numpy.random.Generator;
         # None uses NumPy's global random state, so np.random.seed still works)
@@ -129,18 +129,18 @@ class SSA:
         
         x = x - np.mean(x) 
         
-        # L0 has no default value, but L0 = None sets it to N/2, the largest allowed value
-        if L0 is None:
-            L0 = int(np.floor(self.N/2))
+        # lags has no default value, but lags = None sets it to N/2, the largest allowed value
+        if lags is None:
+            lags = int(np.floor(self.N/2))
         
-        L0 = self.validateL0(L0)
+        lags = self.validateL0(lags)
         
-        Hx = self.embedding(x,L0)
+        Hx = self.embedding(x,lags)
         
         U, S, V = np.linalg.svd(Hx,full_matrices=False)
         Vt = V.transpose()
         S = np.diag(S)
-        self.L = L0
+        self.L = lags
         self.x = x
         self.U = U
         self.S = S
@@ -175,40 +175,40 @@ class SSA:
 
         return True
     
-    def validateL0(self, L0: int)->int:
+    def validateL0(self, lags: int)->int:
         """
-        Check the number of lags ``L0`` and return it as an int.
+        Check the number of lags, ``lags``, and return it as an int.
 
         A value larger than half the number of observations is reduced to ``N / 2`` with a warning.
 
         Raises
         ------
         TypeError
-            If ``L0`` is not an integer.
+            If ``lags`` is not an integer.
         ValueError
-            If ``L0`` is below 1.
+            If ``lags`` is below 1.
         """
 
-        # Check if L0 is an integer. Numpy integers, such as the best_L0 returned by crossval_L0, are integers too
-        if isinstance(L0, bool) or not isinstance(L0, (int, np.integer)):
-            raise TypeError("L0 is not an integer")
+        # Check if lags is an integer. Numpy integers, such as the best_L0 returned by crossval_L0, are integers too
+        if isinstance(lags, bool) or not isinstance(lags, (int, np.integer)):
+            raise TypeError("lags is not an integer")
 
-        # Make sure L0 is positive
-        if L0 < 1:
-            raise ValueError("L0 must be at least 1")
-        L = int(L0)
+        # Make sure lags is positive
+        if lags < 1:
+            raise ValueError("lags must be at least 1")
+        L = int(lags)
 
-        # Check if L0 is less than N/2
+        # Check if lags is less than N/2
         N2 = np.floor(self.N /2)
 
         if L>N2:
-            warnings.warn(f"L0 = {L} is larger than half the number of observations, N/2 = {int(N2)}. Reducing it to {int(N2)}",
+            warnings.warn(f"lags = {L} is larger than half the number of observations, N/2 = {int(N2)}. Reducing it to {int(N2)}",
                           stacklevel=3) # point at the code that created the SSA object
             L = int(N2)
 
         return L
                 
-    def embedding(self, x: np.ndarray, L0: int)-> np.ndarray:
+    def embedding(self, x: np.ndarray, lags: int)-> np.ndarray:
         """
         Trajectory (Hankel) matrix of a series.
 
@@ -216,19 +216,19 @@ class SSA:
         ----------
         x : numpy.ndarray
             The series, a (1, N) row vector.
-        L0 : int
+        lags : int
             Number of lags.
 
         Returns
         -------
         numpy.ndarray
-            The ``(L0 + 1) x (N - L0)`` matrix whose columns are the overlapping windows of ``x``.
+            The ``(lags + 1) x (N - lags)`` matrix whose columns are the overlapping windows of ``x``.
         """
 
         N = x.shape[1]  # Get length from the second dimension
         
         # Construct the Hankel matrix
-        Hx = np.array([x[0, i:N - L0 + i] for i in range(L0 + 1)])
+        Hx = np.array([x[0, i:N - lags + i] for i in range(lags + 1)])
         
         return Hx
     
@@ -421,7 +421,7 @@ class SSA:
         Rz = R + np.tile(z, (m, 1))
         return np.asarray(Rz)
 
-    def forecast(self, r0:npt.ArrayLike, M:int, num_samp:int | None=100, display:str="off")-> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+    def forecast(self, r0:npt.ArrayLike, M:int, n_samples:int | None=100, display:str="off")-> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
         """
         Forecast the signal with the recursive SSA algorithm.
 
@@ -434,7 +434,7 @@ class SSA:
         M : int
             Number of periods to forecast. With ``M = 0`` there is no forecast: ``xM`` is the reconstructed signal and
             ``xCi`` and ``xSamp`` have no columns.
-        num_samp : int or None, default 100
+        n_samples : int or None, default 100
             Number of bootstrap samples for the confidence intervals. None skips the bootstrap.
         display : ('on', 'off'), default "off"
             "on" plots the history, the bootstrap forecasts and the 95% interval (needs matplotlib).
@@ -446,7 +446,7 @@ class SSA:
         xCi : numpy.ndarray or None
             A (2, M) array with the 97.5th and 2.5th percentiles of the bootstrap forecasts, or None without bootstrap.
         xSamp : numpy.ndarray or None
-            A (num_samp, M) array with the forecast of each bootstrap sample, or None without bootstrap.
+            A (n_samples, M) array with the forecast of each bootstrap sample, or None without bootstrap.
 
         Raises
         ------
@@ -464,12 +464,12 @@ class SSA:
         xM = self.forecastRecursive(self.x, P, M)
         xM = xM + self.mX
 
-        if num_samp is not None:
-            xSamp = np.zeros((num_samp, np.max(xM.shape)))
-            xR = self.bootstrap(r.flatten(), num_samp)
+        if n_samples is not None:
+            xSamp = np.zeros((n_samples, np.max(xM.shape)))
+            xR = self.bootstrap(r.flatten(), n_samples)
             xR = xR - self.mX
 
-            for ii in range(0, num_samp):
+            for ii in range(0, n_samples):
                 tmpZ = self.embedding(xR[ii, :][np.newaxis,:], self.L)
                 tmpU, _, _ = np.linalg.svd(tmpZ, full_matrices=False)
                 tmpP = tmpU[:, r.flatten()]
@@ -499,7 +499,7 @@ class SSA:
                 plt.figure(figsize=(10, 5))
                 plt.plot(yHist[:, 0], yHist[:, 1], 'o-', label='Historical', color='black')
 
-                for i_plot in range(1, num_samp + 1): # column 0 of yFore is time, columns 1..num_samp are samples
+                for i_plot in range(1, n_samples + 1): # column 0 of yFore is time, columns 1..n_samples are samples
                     plt.plot(yFore[:, 0], yFore[:, i_plot], '--', linewidth=0.2)
 
                 plt.plot(yFore[:, 0], yFore[:, 1:].mean(axis=1), 'o-', label='Forecast Mean', color='blue')
@@ -564,7 +564,7 @@ class SSA:
 
         return yNew
 
-    def plotSingularValues(self, num_values: int | None = None, display: str = 'double') -> None:
+    def plotSingularValues(self, n_values: int | None = None, display: str = 'double') -> None:
         """
         Plot the singular values and their cumulative share of the variance.
 
@@ -572,7 +572,7 @@ class SSA:
 
         Parameters
         ----------
-        num_values : int, optional
+        n_values : int, optional
             Number of singular values to plot. The default is ``min(L, 30)``.
         display : {"double", "scree", "cm"}, default "double"
             "scree" plots the singular values, "cm" their cumulative share of the variance, and "double" both.
@@ -580,15 +580,15 @@ class SSA:
         Raises
         ------
         TypeError
-            If ``num_values`` is not an integer.
+            If ``n_values`` is not an integer.
         ValueError
-            If ``display`` is not one of the options, or ``num_values`` is below 1 or above ``L``.
+            If ``display`` is not one of the options, or ``n_values`` is below 1 or above ``L``.
         """
 
-        if num_values is None:
-            num_values = min(self.L, 30)
+        if n_values is None:
+            n_values = min(self.L, 30)
         
-        num_values = self.validateNumVal(num_values)
+        n_values = self.validateNumVal(n_values)
         
         D = np.diag(self.S)
         Drel = np.cumsum(D**2) / np.sum(D**2) # Variance explained is proportional to the squared singular values
@@ -596,30 +596,30 @@ class SSA:
         # make plot
         plt.figure()
         display_lower = display.lower()
-        components = np.arange(1, num_values + 1) # number components from 1 in both plots
+        components = np.arange(1, n_values + 1) # number components from 1 in both plots
 
         if display_lower == 'double':
             # plot singular values
             plt.subplot(2, 1, 1)
-            plt.stem(components, D[:num_values])
-            plt.title(f'First {num_values} Singular Values')
+            plt.stem(components, D[:n_values])
+            plt.title(f'First {n_values} Singular Values')
             plt.xlabel('Component')
             plt.ylabel('singular value')
             # plot relative singular values
             plt.subplot(2, 1, 2)
-            plt.bar(components, Drel[:num_values])
+            plt.bar(components, Drel[:n_values])
             plt.xlabel('Number of components')
             plt.ylabel('share of variance')
             plt.title('Cumulative contribution to variance')
             plt.tight_layout()
         elif display_lower == 'cm':
-            plt.bar(components, Drel[:num_values])
+            plt.bar(components, Drel[:n_values])
             plt.xlabel('Number of components')
             plt.ylabel('share of variance')
             plt.title('Cumulative contribution to variance')
         elif display_lower == 'scree':
-            plt.stem(components, D[:num_values])
-            plt.title(f'First {num_values} Singular Values')
+            plt.stem(components, D[:n_values])
+            plt.title(f'First {n_values} Singular Values')
             plt.xlabel('Component')
             plt.ylabel('singular value')
         else:
@@ -713,7 +713,7 @@ class SSA:
                 print(f'Component {k} corresponds to {np.max(indices.shape)} singular vectors; scatter plot not possible.')
         plt.show()
 
-    def crossval_r0(self, qInSample:float = 0.9, numTest:int = 100, display:str = "on")-> tuple[int, np.ndarray]:
+    def crossval_r0(self, in_sample_share:float = 0.9, n_tests:int = 100, display:str = "on")-> tuple[int, np.ndarray]:
         """
         Choose the number of eigen-triples by cross-validation.
 
@@ -722,9 +722,9 @@ class SSA:
 
         Parameters
         ----------
-        qInSample : float, default 0.9
+        in_sample_share : float, default 0.9
             Share of the observations in the in-sample part, strictly between 0 and 1.
-        numTest : int, default 100
+        n_tests : int, default 100
             Number of values tested, spread evenly between 2 and ``L``.
         display : {"on", "off"}, default "on"
             "on" plots the errors (needs matplotlib).
@@ -737,34 +737,34 @@ class SSA:
             Its total RMSE.
         """
 
-        numInSamp = self.validateQInSample(qInSample)
+        numInSamp = self.validateQInSample(in_sample_share)
         X0 = self.x + self.mX
 
         inX = X0[0, :numInSamp][np.newaxis, :]
         outX = X0[0, numInSamp:][np.newaxis, :]
         # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning,
-        # which is meant for an L0 that the user chose
-        L0 = min(self.L, numInSamp // 2)
-        tmpSSA = SSA(inX, L0, rng=self.generator)
+        # which is meant for the lags that the user chose
+        lags = min(self.L, numInSamp // 2)
+        tmpSSA = SSA(inX, lags, rng=self.generator)
 
         [ft, max_r0] = tmpSSA.checkMaxSingularValues()
 
-        array_test = np.floor(np.linspace(2, max_r0, numTest)).astype(int)[:, np.newaxis]
+        array_test = np.floor(np.linspace(2, max_r0, n_tests)).astype(int)[:, np.newaxis]
 
-        inErr = np.zeros((numTest,1))
-        outErr = np.zeros((numTest,1))
+        inErr = np.zeros((n_tests,1))
+        outErr = np.zeros((n_tests,1))
             
-        for ii in range(0, numTest):
+        for ii in range(0, n_tests):
             # In-sample reconstruction error
             tmpX = tmpSSA.reconstruction(int(array_test[ii, 0]))
             inErr[ii, 0] = np.sqrt(np.mean((inX - tmpX) ** 2))
         
             # Out-of-sample forecast error
-            [tmpX, _, _] = tmpSSA.forecast(int(array_test[ii, 0]), np.max(outX.shape), num_samp=None) # bootstrap intervals are not needed here
+            [tmpX, _, _] = tmpSSA.forecast(int(array_test[ii, 0]), np.max(outX.shape), n_samples=None) # bootstrap intervals are not needed here
             outErr[ii, 0]= np.sqrt(np.mean((outX - tmpX[0, numInSamp:]) ** 2))
 
         # total error (in-sample + out-sample)
-        totErr = (1 - qInSample) * inErr + qInSample * outErr
+        totErr = (1 - in_sample_share) * inErr + in_sample_share * outErr
         best_idx = np.argmin(totErr)
         best_r0 = array_test[best_idx, 0]
 
@@ -775,7 +775,7 @@ class SSA:
             plt.plot(array_test, np.log(outErr), 'd', label='outError', markersize=7)
             plt.plot(array_test, np.log(inErr), 's', label='inError', markersize=7)
             plt.plot(array_test, np.log(totErr), '-', linewidth=1.5, label='total')
-            plt.title(f'Cross-validation of r with L = {tmpSSA.L}') # L of the in-sample model, which may be lower than L0
+            plt.title(f'Cross-validation of r with L = {tmpSSA.L}') # L of the in-sample model, which may be lower than lags
             plt.xlabel('r (number of eigen-triples)')
             plt.ylabel('log(RMSE)')
             plt.legend(loc='upper right')
@@ -787,7 +787,7 @@ class SSA:
         return best_r0, best_rmse
 
 
-    def crossval_L0(self, r0:npt.ArrayLike, qInSample: float = 0.9, numTest: int = 100, display: str = "on")-> tuple[int, np.ndarray]:
+    def crossval_L0(self, r0:npt.ArrayLike, in_sample_share: float = 0.9, n_tests: int = 100, display: str = "on")-> tuple[int, np.ndarray]:
         """
         Choose the number of lags by cross-validation.
 
@@ -800,9 +800,9 @@ class SSA:
             Eigen-triples to use. An integer is the number of leading eigen-triples; an array holds their 0-based
             indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
             count.
-        qInSample : float, default 0.9
+        in_sample_share : float, default 0.9
             Share of the observations in the in-sample part, strictly between 0 and 1.
-        numTest : int, default 100
+        n_tests : int, default 100
             Number of values tested, spread evenly from the smallest number of lags that can use the selected
             eigen-triples (the highest selected 0-based index plus 1) to half the in-sample length.
         display : {"on", "off"}, default "on"
@@ -817,7 +817,7 @@ class SSA:
         """
 
         r0 = self.validateR0(r0)
-        numInSamp = self.validateQInSample(qInSample)
+        numInSamp = self.validateQInSample(in_sample_share)
         X0 = self.x + self.mX
 
         inX = X0[0, :numInSamp][np.newaxis, :]
@@ -827,12 +827,12 @@ class SSA:
 
         min_L0 = np.max(r0)+1
 
-        array_test = np.floor(np.linspace(min_L0, max_L0, numTest)).astype(int)[:, np.newaxis]
+        array_test = np.floor(np.linspace(min_L0, max_L0, n_tests)).astype(int)[:, np.newaxis]
 
-        inErr = np.zeros((numTest,1))
-        outErr = np.zeros((numTest,1))
+        inErr = np.zeros((n_tests,1))
+        outErr = np.zeros((n_tests,1))
 
-        for ii in range(0, numTest):
+        for ii in range(0, n_tests):
             tmpSSA = SSA(inX, int(array_test[ii,0]), rng=self.generator)
         
             # In-sample reconstruction error
@@ -840,10 +840,10 @@ class SSA:
             inErr[ii, 0] = np.sqrt(np.mean((inX - tmpX_in) ** 2)) # reconstruction() already adds the mean back
 
             # Out-of-sample forecast error
-            [tmpX_out, _, _] = tmpSSA.forecast(r0, np.max(outX.shape), num_samp=None) # bootstrap intervals are not needed here
+            [tmpX_out, _, _] = tmpSSA.forecast(r0, np.max(outX.shape), n_samples=None) # bootstrap intervals are not needed here
             outErr[ii, 0]= np.sqrt(np.mean((outX - (tmpX_out[0,numInSamp:])) ** 2))
 
-        totErr = (1 - qInSample) * inErr + qInSample * outErr
+        totErr = (1 - in_sample_share) * inErr + in_sample_share * outErr
 
         best_idx = np.argmin(totErr)
         best_L0 = array_test[best_idx,0]
@@ -871,11 +871,11 @@ class SSA:
         return best_L0, best_rmse
 
 
-    def backtest(self, r0:npt.ArrayLike, qInSample:npt.ArrayLike)-> tuple[np.ndarray, np.ndarray]:
+    def backtest(self, r0:npt.ArrayLike, in_sample_share:npt.ArrayLike)-> tuple[np.ndarray, np.ndarray]:
         """
         Backtest the SSA forecast.
 
-        For each share in ``qInSample`` the series is split into an in-sample and an out-of-sample part, and the
+        For each share in ``in_sample_share`` the series is split into an in-sample and an out-of-sample part, and the
         forecast of the in-sample part is compared with the out-of-sample data.
 
         Parameters
@@ -884,13 +884,13 @@ class SSA:
             Eigen-triples to use. An integer is the number of leading eigen-triples; an array holds their 0-based
             indices, so ``[0, 1, 4]`` uses the first, second and fifth. An array with one element is an index, not a
             count.
-        qInSample : float or array_like of float
+        in_sample_share : float or array_like of float
             Shares of the observations in the in-sample part, each strictly between 0 and 1.
 
         Returns
         -------
         testRMSE : numpy.ndarray
-            A (len(qInSample), 2) array of RMSEs. Column 0 is SSA; column 1 is reserved for a residual-correction
+            A (len(in_sample_share), 2) array of RMSEs. Column 0 is SSA; column 1 is reserved for a residual-correction
             model (such as SARIMA) that is not implemented yet and is filled with zeros.
         xF : numpy.ndarray
             The forecasts for the smallest in-sample share, with one row per out-of-sample period. Column 0 is SSA;
@@ -898,18 +898,18 @@ class SSA:
         """
         # Validate inputs
         r0 = self.validateR0(r0)
-        qInSample = np.atleast_1d(np.asarray(qInSample, dtype=float))
-        for q in qInSample:
+        in_sample_share = np.atleast_1d(np.asarray(in_sample_share, dtype=float))
+        for q in in_sample_share:
             self.validateQInSample(float(q))
 
-        lenqInSample = np.max(qInSample.shape)
+        lenqInSample = np.max(in_sample_share.shape)
         testRMSE = np.zeros((lenqInSample, 2))
         numObs = self.N
-        minInSamp = int(np.floor(min(qInSample) * numObs))
+        minInSamp = int(np.floor(min(in_sample_share) * numObs))
         maxOutSamp = numObs - minInSamp
         xF = np.zeros((maxOutSamp, 2))
 
-        for idx, q in enumerate(qInSample):
+        for idx, q in enumerate(in_sample_share):
             inSampObs = int(np.floor(q * numObs))
             outSampObs = numObs-inSampObs
             inX = self.x[:, :inSampObs] + self.mX
@@ -917,7 +917,7 @@ class SSA:
             # L may be more than half the in-sample length. Reduce it as validateL0 would, but without its warning
             mySSA = SSA(inX, min(self.L, inSampObs // 2), rng=self.generator)
             # SSA forecasting
-            [xF_SSA, _, _] = mySSA.forecast(r0, outSampObs, num_samp=None) # bootstrap intervals are not needed here
+            [xF_SSA, _, _] = mySSA.forecast(r0, outSampObs, n_samples=None) # bootstrap intervals are not needed here
             xF_SSA = xF_SSA[:,inSampObs:]
             testRMSE[idx, 0] = np.sqrt(np.mean((outX + self.mX - xF_SSA) ** 2))
             if outSampObs == maxOutSamp: # keep the forecast of the longest out-of-sample period
@@ -925,46 +925,46 @@ class SSA:
 
         return testRMSE, xF
 
-    def validateQInSample(self, qInSample: float)-> int:
+    def validateQInSample(self, in_sample_share: float)-> int:
         """
         Check the in-sample share and return the number of in-sample observations.
 
         Raises
         ------
         ValueError
-            If ``qInSample`` is not strictly between 0 and 1, or leaves fewer than 2 in-sample or no out-of-sample
+            If ``in_sample_share`` is not strictly between 0 and 1, or leaves fewer than 2 in-sample or no out-of-sample
             observations.
         """
-        if isinstance(qInSample, bool) or not isinstance(qInSample, (int, float, np.integer, np.floating)) or not 0 < qInSample < 1:
-            raise ValueError(f"qInSample must be a number strictly between 0 and 1. Got {qInSample!r}")
-        numInSamp = int(np.floor(self.N * qInSample))
+        if isinstance(in_sample_share, bool) or not isinstance(in_sample_share, (int, float, np.integer, np.floating)) or not 0 < in_sample_share < 1:
+            raise ValueError(f"in_sample_share must be a number strictly between 0 and 1. Got {in_sample_share!r}")
+        numInSamp = int(np.floor(self.N * in_sample_share))
         if numInSamp < 2 or numInSamp >= self.N:
-            raise ValueError(f"qInSample = {qInSample} leaves {numInSamp} of {self.N} observations in-sample; "
+            raise ValueError(f"in_sample_share = {in_sample_share} leaves {numInSamp} of {self.N} observations in-sample; "
                              f"at least 2 must be in-sample and at least 1 out-of-sample")
         return numInSamp
 
-    def validateNumVal(self, numVal:int)-> int:
+    def validateNumVal(self, n_values:int)-> int:
         """
         Check that the number of singular values to plot is an integer from 1 to ``L`` and return it as an int.
 
         Raises
         ------
         TypeError
-            If ``numVal`` is not an integer.
+            If ``n_values`` is not an integer.
         ValueError
-            If ``numVal`` is below 1 or above ``L``.
+            If ``n_values`` is below 1 or above ``L``.
         """
         # NumPy integers are integers too. bool is excluded, because True would quietly mean 1
-        if isinstance(numVal, bool) or not isinstance(numVal, (int, np.integer)):
-            raise TypeError(f"numVal must be an integer. Got {numVal!r}")
+        if isinstance(n_values, bool) or not isinstance(n_values, (int, np.integer)):
+            raise TypeError(f"n_values must be an integer. Got {n_values!r}")
 
-        if numVal < 1:
-            raise ValueError(f"numVal must be at least 1. Got {numVal}")
+        if n_values < 1:
+            raise ValueError(f"n_values must be at least 1. Got {n_values}")
 
-        if numVal > self.L:
+        if n_values > self.L:
             raise ValueError("must be less than or equal to the embedding dimension L")
 
-        return int(numVal)
+        return int(n_values)
 
     def validateG0(self, G0: np.ndarray)-> np.ndarray:
         """

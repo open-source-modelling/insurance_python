@@ -16,7 +16,7 @@ CALLS = {
     "simulate_dothan_one_factor": lambda rng: ip.simulate_dothan_one_factor(0.1, 1.0, 0.2, 2, 0.5, rng=rng).values,
     "stationary_bootstrap": lambda rng: ip.stationary_bootstrap(np.arange(10.0), 3.0, 20, rng=rng),
     "ZeroCouponBond.price": lambda rng: np.array([ip.ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.05, 0.04], 0.5, 1, 0.1, 5, rng=rng)]),
-    "SSA.forecast": lambda rng: ip.SSA(np.sin(np.arange(60) / 3) + np.arange(60) / 30, 12, rng=rng).forecast(2, 3, num_samp=10)[2],
+    "SSA.forecast": lambda rng: ip.SSA(np.sin(np.arange(60) / 3) + np.arange(60) / 30, 12, rng=rng).forecast(2, 3, n_samples=10)[2],
 }
 
 

@@ -33,7 +33,7 @@ x = t / 40 + np.sin(2 * np.pi * t / 12) + np.random.default_rng(0).normal(0, 0.2
 
 ssa = SSA(x, 36, rng=1)
 trend_and_cycle = ssa.reconstruction(3)                    # signal from the 3 leading eigen-triples
-xM, xCi, xSamp = ssa.forecast(3, 12, num_samp=200)          # 12 periods ahead, with bootstrap intervals
+xM, xCi, xSamp = ssa.forecast(3, 12, n_samples=200)          # 12 periods ahead, with bootstrap intervals
 print(xM[0, -12:].round(2))                                 # the forecasts
 print(xCi.round(2))                                         # 97.5% and 2.5% bounds
 ```

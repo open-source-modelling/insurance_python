@@ -43,7 +43,7 @@ simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt, rng=1)
 print(simulation.head())
 
 bond = ZeroCouponBond(1)
-print(round(bond.price(r0, a, b, sigma, rho, T, dt, nScen=1000, rng=1), 4))
+print(round(bond.price(r0, a, b, sigma, rho, T, dt, n_scenarios=1000, rng=1), 4))
 ```
 
 ```text

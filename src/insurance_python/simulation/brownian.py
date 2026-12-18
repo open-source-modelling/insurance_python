@@ -9,7 +9,7 @@ from .._random import RNGLike, as_generator
 
 __all__ = ["correlated_brownian_motion", "BrownianMotion"]
 
-def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: int, rng: RNGLike = None) -> np.ndarray:
+def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, n_samples: int, rng: RNGLike = None) -> np.ndarray:
     """
     Sample increments of a correlated multi-dimensional Brownian motion.
 
@@ -23,7 +23,7 @@ def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: 
     E : array_like
         The n x n variance-covariance matrix. It must be symmetric and positive semi-definite; a singular
         matrix (a Brownian motion with zero variance, or perfectly correlated ones) is accepted.
-    sampleSize : int
+    n_samples : int
         Number of samples.
     rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
@@ -33,7 +33,7 @@ def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: 
     Returns
     -------
     numpy.ndarray
-        A ``sampleSize`` x n array of sampled increments.
+        An ``n_samples`` x n array of sampled increments.
 
     Raises
     ------
@@ -106,11 +106,11 @@ def correlated_brownian_motion(mu: npt.ArrayLike, E: npt.ArrayLike, sampleSize: 
         raise ValueError(f"mu must have one element per Brownian motion ({E.shape[0]})")
 
     dim = E.shape[0]                                         # The number of Brownian motions (dimension) is the size of the Var-Covar matrix
-    Z = generator.normal(0,1,(sampleSize, dim)) # Generate independent increments of a dim dimensional Brownian motion. np.random.seed() makes them reproducible
-    Y = np.zeros((sampleSize, dim))                          # Predefine the final output
+    Z = generator.normal(0,1,(n_samples, dim)) # Generate independent increments of a dim dimensional Brownian motion. np.random.seed() makes them reproducible
+    Y = np.zeros((n_samples, dim))                          # Predefine the final output
     L = Cholesky(E, tol)                                     # Calculate the square root of the Var-Covar matrix
 
-    for iSample in range(sampleSize): # For each sample, calculate mu + L*Z
+    for iSample in range(n_samples): # For each sample, calculate mu + L*Z
         Y[iSample] =np.transpose(mu) +  L @ np.transpose(Z[iSample])     
     return Y
 
