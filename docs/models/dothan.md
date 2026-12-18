@@ -32,6 +32,7 @@ All parameters are keyword-only and have no default values.
 | `sigma` | relative volatility: 0.2 is about 20% of the rate a year | non-negative; 0 gives $r_0 e^{\mu t}$ |
 | `T`, `dt` | end of the simulation and time step, in years | positive, and `T` a multiple of `dt` |
 | `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+| `n_paths` | number of paths, simulated at once (optional) | None (one path) or a positive integer; see [Many paths](../api/index.md#many-paths) |
 
 Other values, NaN or infinity raise a `ValueError` that names the parameter.
 

@@ -54,3 +54,16 @@ def test_price_takes_the_two_factor_names():
 def test_invalid_model_parameter_raises():
     with pytest.raises(ValueError, match="sigma_real must be non-negative"):
         ZeroCouponBond(1).price(**{**PARAMS, "sigma_real": -0.01}, T=1, dt=0.1, n_scenarios=1)
+
+# price simulates all scenarios in one call with n_paths. The scenarios are the same as one call per scenario with a
+# shared Generator, so the price is the same as the mean of those discount factors
+def test_price_matches_one_simulation_per_scenario():
+    from insurance_python import simulate_vasicek_two_factor
+    params = {**PARAMS, "sigma_real": 0.01, "sigma_inflation": 0.02}
+    price = ZeroCouponBond(2).price(**params, T=3, dt=0.5, n_scenarios=20, rng=np.random.default_rng(4))
+    generator = np.random.default_rng(4)
+    discount_factors = []
+    for _ in range(20):
+        path = simulate_vasicek_two_factor(**params, T=3, dt=0.5, rng=generator)["Nominal Interest Rate"].iloc[:5]
+        discount_factors.append(np.exp(-np.trapezoid(path.to_numpy(), path.index.to_numpy())))
+    assert price == pytest.approx(np.mean(discount_factors), rel=1e-14)

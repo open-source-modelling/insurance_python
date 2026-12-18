@@ -128,3 +128,66 @@ def test_simulators_check_the_time_grid_the_same_way(name):
         simulate(**{**params, "T": -1})
     with pytest.raises(ValueError, match="T must be a positive multiple of dt"):
         simulate(**{**params, "T": 1.25})
+
+
+# n_paths simulates many paths at once. Each simulator is called with n_paths and without it
+PATH_SIMULATORS = {
+    "simulate_vasicek_one_factor": (lambda **kw: insurance_python.simulate_vasicek_one_factor(**SIMULATORS["simulate_vasicek_one_factor"], **kw), ["Interest Rate"]),
+    "simulate_vasicek_two_factor": (lambda **kw: insurance_python.simulate_vasicek_two_factor(**SIMULATORS["simulate_vasicek_two_factor"], **kw), ["Real Interest Rate", "Nominal Interest Rate"]),
+    "simulate_dothan_one_factor": (lambda **kw: insurance_python.simulate_dothan_one_factor(**SIMULATORS["simulate_dothan_one_factor"], **kw), ["Interest Rate"]),
+    "simulate_black_scholes": (lambda **kw: insurance_python.simulate_black_scholes(**SIMULATORS["simulate_black_scholes"], **kw), ["Price"]),
+    "simulate_hull_white_one_factor": (lambda **kw: insurance_python.simulate_hull_white_one_factor(np.array([0.0, 0.5, 1.0, 2.0]), np.array([0.02, 0.025, 0.03, 0.035]), a=0.1, sigma=0.01, **kw), ["Interest Rate"]),
+    "BrownianMotion.generate_wiener_process": (lambda **kw: insurance_python.BrownianMotion(0.5).generate_wiener_process(2, 0.5, **kw), ["W"]),
+    "BrownianMotion.generate_wiener_process with rho": (lambda **kw: insurance_python.BrownianMotion(0.5).generate_wiener_process(2, 0.5, 0.4, **kw), ["W1", "W2"]),
+}
+
+# n paths are exactly the paths of n calls for one path that share one Generator, so n_paths changes the speed,
+# not the numbers
+@pytest.mark.parametrize("name", PATH_SIMULATORS)
+def test_n_paths_equals_repeated_calls_with_one_generator(name):
+    simulate, quantities = PATH_SIMULATORS[name]
+    many = simulate(rng=np.random.default_rng(7), n_paths=5)
+    generator = np.random.default_rng(7)
+    one_by_one = [simulate(rng=generator) for _ in range(5)]
+    for quantity in quantities:
+        for path in range(5):
+            np.testing.assert_array_equal(many[quantity][path].to_numpy(), one_by_one[path][quantity].to_numpy())
+
+# Without n_paths the result is unchanged: one column per quantity. With n_paths, also 1, the columns are a
+# MultiIndex of the quantity and the path number
+@pytest.mark.parametrize("name", PATH_SIMULATORS)
+def test_n_paths_result_layout(name):
+    simulate, quantities = PATH_SIMULATORS[name]
+    single = simulate(rng=0)
+    assert list(single.columns) == quantities
+    many = simulate(rng=0, n_paths=3)
+    assert many.columns.names == [None, "Path"]
+    assert list(many.columns) == [(q, p) for q in quantities for p in range(3)]
+    assert many.index.equals(single.index) and many.index.name == "Time"
+    for quantity in quantities:
+        assert list(many[quantity].columns) == [0, 1, 2]
+        np.testing.assert_array_equal(many[quantity][0].to_numpy(), single[quantity].to_numpy())
+    one = simulate(rng=0, n_paths=1)
+    assert list(one.columns) == [(q, 0) for q in quantities]
+
+# The global random state (rng=None) gives the same paths with n_paths as with repeated calls too
+def test_n_paths_with_the_global_random_state():
+    simulate, _ = PATH_SIMULATORS["simulate_vasicek_one_factor"]
+    np.random.seed(3)
+    many = simulate(n_paths=4)
+    np.random.seed(3)
+    one_by_one = [simulate() for _ in range(4)]
+    for path in range(4):
+        np.testing.assert_array_equal(many["Interest Rate"][path].to_numpy(), one_by_one[path]["Interest Rate"].to_numpy())
+
+@pytest.mark.parametrize("name", PATH_SIMULATORS)
+@pytest.mark.parametrize("n_paths, error", [(0, ValueError), (-2, ValueError), (2.0, TypeError), (True, TypeError), ("3", TypeError)])
+def test_invalid_n_paths_raises(name, n_paths, error):
+    simulate, _ = PATH_SIMULATORS[name]
+    with pytest.raises(error, match="n_paths"):
+        simulate(rng=0, n_paths=n_paths)
+
+# NumPy integers are valid numbers of paths
+def test_n_paths_accepts_numpy_integers():
+    simulate, _ = PATH_SIMULATORS["simulate_black_scholes"]
+    assert simulate(rng=0, n_paths=np.int64(2))["Price"].shape == (5, 2)

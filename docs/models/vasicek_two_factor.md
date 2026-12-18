@@ -31,12 +31,15 @@ parameters are keyword-only and have no default values.
 | `rho` | correlation of the two Brownian motions | between -1 and 1 |
 | `T`, `dt` | end of the simulation and time step, in years | positive, and `T` a multiple of `dt` |
 | `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+| `n_paths` | number of paths, simulated at once (optional) | None (one path) or a positive integer; see [Many paths](../api/index.md#many-paths) |
 
 Other values, NaN or infinity raise a `ValueError` that names the parameter.
-[`ZeroCouponBond.price`][insurance_python.ZeroCouponBond.price] takes the same parameters, plus `n_scenarios`.
+[`ZeroCouponBond.price`][insurance_python.ZeroCouponBond.price] takes the same parameters except `n_paths`, plus
+`n_scenarios`.
 
 [`ZeroCouponBond`][insurance_python.ZeroCouponBond] prices a bond paying 1 at maturity by Monte Carlo: it
-discounts with the simulated nominal rate in each scenario and averages. The maturity is set when the bond is
+discounts with the simulated nominal rate in each scenario and averages. It simulates all scenarios in one call
+with `n_paths`, so 2,000 scenarios of 10 years with `dt = 0.01` take about 0.2 seconds. The maturity is set when the bond is
 created and must be a multiple of `dt` and at most `T`. The integral of the rate uses the trapezoidal rule on
 the `dt` grid, so a coarse `dt` biases the price slightly (about 0.4% for a 5-year bond with `dt = 0.5`).
 

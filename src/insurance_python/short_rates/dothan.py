@@ -4,13 +4,15 @@ import numpy as np
 import pandas as pd
 
 from .._checks import check_finite, check_non_negative, check_positive, check_time_grid
+from .._paths import check_n_paths, paths_frame, standard_normals
 from .._random import RNGLike, as_generator
 
 __all__ = ["simulate_dothan_one_factor"]
 
-def simulate_dothan_one_factor(*, r0: float, mu: float, sigma: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
+def simulate_dothan_one_factor(*, r0: float, mu: float, sigma: float, T: float, dt: float, rng: RNGLike = None,
+                               n_paths: int | None = None) -> pd.DataFrame:
     """
-    Simulate a path of the short rate with the one-factor Dothan model.
+    Simulate paths of the short rate with the one-factor Dothan model.
 
     The rate follows the geometric Brownian motion ``dr = mu * r * dt + sigma * r * dW``, the same dynamics as the
     stock price in [`simulate_black_scholes`][insurance_python.simulate_black_scholes]. It is simulated exactly,
@@ -34,19 +36,28 @@ def simulate_dothan_one_factor(*, r0: float, mu: float, sigma: float, T: float, 
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
         NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
         still makes results reproducible.
+    n_paths : int, optional
+        Number of paths. None (the default) simulates one path. An integer simulates that many paths at once, with
+        array operations over the paths; see Returns. The paths are the same as those of ``n_paths`` calls without
+        ``n_paths`` that share one Generator, so ``n_paths`` changes the speed, not the result.
 
     All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------
     pandas.DataFrame
-        One column, ``"Interest Rate"``, indexed by ``"Time"`` from 0 to ``T`` in steps of ``dt``.
+        The quantity ``"Interest Rate"``, indexed by ``"Time"`` from 0 to ``T`` in steps of ``dt``.
+        Without ``n_paths`` there is one column per quantity. With ``n_paths`` the columns are a
+        MultiIndex of the quantity and the path number (level ``"Path"``, from 0), so ``frame["Interest Rate"]``
+        has one column per path.
 
     Raises
     ------
     ValueError
         If ``r0`` is not positive, ``mu`` is NaN or infinite, ``sigma`` is negative, NaN or infinite, ``T`` or
-        ``dt`` is not positive, or ``T`` is not a multiple of ``dt``.
+        ``dt`` is not positive, ``T`` is not a multiple of ``dt``, or ``n_paths`` is below 1.
+    TypeError
+        If ``n_paths`` is not an integer or None.
 
     References
     ----------
@@ -73,15 +84,14 @@ def simulate_dothan_one_factor(*, r0: float, mu: float, sigma: float, T: float, 
 
     time, delta_t = np.linspace(0, T, num = N, retstep = True)
 
-    r = np.ones(N) * r0
+    n = check_n_paths(n_paths)
+    Z = standard_normals(generator, n, (N - 1,)) # one row per step, one column per path
 
-    for t in range(1,N):
+    r = np.ones((N, n)) * r0
+
+    for t in range(1,N): # all paths take the step at once
         # Exact step of the geometric Brownian motion: lognormal with mean r[t-1] * exp(mu*delta_t) and
         # variance mean^2 * (exp(sigma^2*delta_t) - 1), so the rate is never negative
-        r[t] = r[t-1] * np.exp((mu - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*generator.normal(loc = 0,scale = 1))
+        r[t] = r[t-1] * np.exp((mu - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*Z[t-1])
 
-    data = {'Time' : time, 'Interest Rate' : r}
-
-    interest_rate_simulation = pd.DataFrame.from_dict(data = data).set_index('Time') # pandas 3.1 deprecates inplace = True
-
-    return interest_rate_simulation
+    return paths_frame(time, {'Interest Rate': r}, n_paths)

@@ -58,7 +58,8 @@ class ZeroCouponBond:
             Source of random numbers. An integer seed or a Generator gives reproducible results without changing
             NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
             still makes results reproducible.
-            All scenarios are drawn from one stream of random numbers.
+            All scenarios are drawn from one stream of random numbers and simulated in one call with ``n_paths``;
+            they are the same as one call per scenario that shares the Generator.
 
         All arguments are keyword-only.
 
@@ -96,15 +97,15 @@ class ZeroCouponBond:
         if not np.isclose(steps_to_maturity * dt, self._T):
             raise ValueError("The maturity of the bond must be a multiple of dt")
 
-        discount_factors = np.zeros(n_scenarios)
-        for i in range(n_scenarios):
-            simulation = simulate_vasicek_two_factor(r0_real=r0_real, r0_inflation=r0_inflation, a_real=a_real,
-                                                     a_inflation=a_inflation, b_real=b_real, b_inflation=b_inflation,
-                                                     sigma_real=sigma_real, sigma_inflation=sigma_inflation,
-                                                     rho=rho, T=T, dt=dt, rng=generator)
-            # The bond pays a nominal amount, so it is discounted with the nominal rate up to its maturity
-            nominal_rate = simulation['Nominal Interest Rate'].to_numpy()[:steps_to_maturity + 1]
-            time = simulation.index.to_numpy()[:steps_to_maturity + 1]
-            discount_factors[i] = np.exp(-np.trapezoid(nominal_rate, time))
+        # All scenarios are simulated at once. They are the same as one call per scenario with a shared Generator
+        simulation = simulate_vasicek_two_factor(r0_real=r0_real, r0_inflation=r0_inflation, a_real=a_real,
+                                                 a_inflation=a_inflation, b_real=b_real, b_inflation=b_inflation,
+                                                 sigma_real=sigma_real, sigma_inflation=sigma_inflation,
+                                                 rho=rho, T=T, dt=dt, rng=generator, n_paths=int(n_scenarios))
+        # The bond pays a nominal amount, so it is discounted with the nominal rate up to its maturity.
+        # One row per scenario, so that each integral sums its terms in the same order as for a single path
+        nominal_rate = np.ascontiguousarray(simulation['Nominal Interest Rate'].to_numpy()[:steps_to_maturity + 1].T)
+        time = simulation.index.to_numpy()[:steps_to_maturity + 1]
+        discount_factors = np.exp(-np.trapezoid(nominal_rate, time, axis=1))
         self._price = float(np.mean(discount_factors))
         return self._price

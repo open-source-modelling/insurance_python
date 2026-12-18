@@ -55,6 +55,15 @@ path = simulate_vasicek_one_factor(r0=0.1, a=1.0, b=0.1, sigma=0.02, T=10, dt=0.
 `rng` also takes a `numpy.random.Generator`, so that several calls share one stream of random numbers. See
 [Random numbers](api/index.md#random-numbers).
 
+For Monte Carlo work, `n_paths` simulates many paths in one call, much faster than one call per path:
+
+```python
+paths = simulate_vasicek_one_factor(r0=0.1, a=1.0, b=0.1, sigma=0.02, T=10, dt=0.5, rng=42, n_paths=1000)
+rates = paths["Interest Rate"]  # one row per time, one column per path
+```
+
+See [Many paths](api/index.md#many-paths).
+
 ## Examples
 
 The [examples folder](https://github.com/open-source-modelling/insurance_python/tree/main/examples) of the

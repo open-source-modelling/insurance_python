@@ -27,6 +27,15 @@ The models are now one installable Python package, `insurance-python`, imported 
   `alpha` it calibrates alpha first with `calibrate_alpha` and its EIOPA defaults.
 - `NSSParams`, the named tuple of the six Nelson-Siegel-Svensson parameters that `nss_fit` returns.
 - `SSAForecast`, the named tuple that `SSA.forecast` returns.
+- A keyword-only `n_paths` argument on every simulator (`simulate_vasicek_one_factor`, `simulate_vasicek_two_factor`,
+  `simulate_hull_white_one_factor`, `simulate_dothan_one_factor`, `simulate_black_scholes`) and on
+  `BrownianMotion.generate_wiener_process`. It simulates many paths at once with array operations instead of one
+  call per path: 2,000 Vasicek paths of 10 years with `dt = 0.01` take about 0.06 seconds instead of about 3.
+  The default, `None`, simulates one path and returns the same DataFrame as before. With `n_paths` the columns are
+  a MultiIndex of the quantity and the path number (level `"Path"`), so `frame["Interest Rate"]` has one column per
+  path. The paths are the same as those of `n_paths` calls for one path that share one Generator.
+- `ZeroCouponBond.price` simulates all its scenarios in one call with `n_paths`. The price is the same as before;
+  2,000 scenarios of 10 years with `dt = 0.01` take about 0.2 seconds instead of 2.4.
 - `simulate_vasicek_two_factor` as a function of its own; it used to be a method of `BrownianMotion`.
 - A documentation site, <https://open-source-modelling.github.io/insurance_python/>, built with MkDocs from the
   `docs` folder and the docstrings.

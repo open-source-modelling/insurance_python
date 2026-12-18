@@ -4,8 +4,9 @@ import numpy as np
 import pandas as pd
 
 from .._checks import check_correlation, check_finite, check_non_negative, check_time_grid
+from .._paths import check_n_paths, paths_frame, standard_normals
 from .._random import RNGLike, as_generator
-from ..simulation.brownian import BrownianMotion
+from ..simulation.brownian import _wiener_paths
 
 __all__ = ["simulate_vasicek_one_factor", "simulate_vasicek_two_factor"]
 
@@ -15,9 +16,10 @@ def _integral_of_exp(k: float, dt: float) -> float:
     return float(dt if k == 0 else (1 - np.exp(-k * dt)) / k)
 
 
-def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
+def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, T: float, dt: float, rng: RNGLike = None,
+                                n_paths: int | None = None) -> pd.DataFrame:
     """
-    Simulate a path of the short rate with the one-factor Vasicek model.
+    Simulate paths of the short rate with the one-factor Vasicek model.
 
     The rate follows ``dr = a * (b - r) * dt + sigma * dW`` and is simulated with its exact transition
     distribution, so the result does not depend on the size of ``dt``.
@@ -42,19 +44,28 @@ def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, 
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
         NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
         still makes results reproducible.
+    n_paths : int, optional
+        Number of paths. None (the default) simulates one path. An integer simulates that many paths at once, with
+        array operations over the paths; see Returns. The paths are the same as those of ``n_paths`` calls without
+        ``n_paths`` that share one Generator, so ``n_paths`` changes the speed, not the result.
 
     All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------
     pandas.DataFrame
-        One column, ``"Interest Rate"``, indexed by ``"Time"`` from 0 to ``T`` in steps of ``dt``.
+        The quantity ``"Interest Rate"``, indexed by ``"Time"`` from 0 to ``T`` in steps of ``dt``.
+        Without ``n_paths`` there is one column per quantity. With ``n_paths`` the columns are a
+        MultiIndex of the quantity and the path number (level ``"Path"``, from 0), so ``frame["Interest Rate"]``
+        has one column per path.
 
     Raises
     ------
     ValueError
         If ``r0`` or ``b`` is NaN or infinite, ``a`` or ``sigma`` is negative, NaN or infinite, ``T`` or ``dt`` is
-        not positive, or ``T`` is not a multiple of ``dt``.
+        not positive, ``T`` is not a multiple of ``dt``, or ``n_paths`` is below 1.
+    TypeError
+        If ``n_paths`` is not an integer or None.
 
     References
     ----------
@@ -84,6 +95,8 @@ def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, 
     steps = check_time_grid(T, dt)
     N = steps + 1 # number of end-points of subintervals of length dt between 0 and max modelling time T
 
+    n = check_n_paths(n_paths)
+
     time, delta_t = np.linspace(0, T, num = N, retstep = True)
 
     # Exact step: the rate decays towards b by exp(-a*delta_t) and receives normal noise with variance
@@ -91,21 +104,19 @@ def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, 
     decay = np.exp(-a * delta_t)
     noise_sd = sigma * np.sqrt(_integral_of_exp(2 * a, delta_t))
 
-    r = np.ones(N) * r0
+    Z = standard_normals(generator, n, (N - 1,)) # one row per step, one column per path
 
-    for t in range(1,N):
-        r[t] = r[t-1] * decay + b * (1 - decay) + noise_sd * generator.normal(loc = 0,scale = 1)
+    r = np.ones((N, n)) * r0
 
-    data = {'Time' : time, 'Interest Rate' : r}
+    for t in range(1,N): # all paths take the step at once
+        r[t] = r[t-1] * decay + b * (1 - decay) + noise_sd * Z[t-1]
 
-    interest_rate_simulation = pd.DataFrame.from_dict(data = data).set_index('Time') # pandas 3.1 deprecates inplace = True
-
-    return interest_rate_simulation
+    return paths_frame(time, {'Interest Rate': r}, n_paths)
 
 
 def simulate_vasicek_two_factor(*, r0_real: float, r0_inflation: float, a_real: float, a_inflation: float,
                                 b_real: float, b_inflation: float, sigma_real: float, sigma_inflation: float,
-                                rho: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
+                                rho: float, T: float, dt: float, rng: RNGLike = None, n_paths: int | None = None) -> pd.DataFrame:
     """
     Simulate the real and nominal short rate with a two-factor Vasicek model.
 
@@ -135,21 +146,30 @@ def simulate_vasicek_two_factor(*, r0_real: float, r0_inflation: float, a_real: 
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
         NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
         still makes results reproducible.
+    n_paths : int, optional
+        Number of paths. None (the default) simulates one path. An integer simulates that many paths at once, with
+        array operations over the paths; see Returns. The paths are the same as those of ``n_paths`` calls without
+        ``n_paths`` that share one Generator, so ``n_paths`` changes the speed, not the result.
 
     All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------
     pandas.DataFrame
-        Columns ``"Real Interest Rate"`` and ``"Nominal Interest Rate"``, indexed by ``"Time"`` from 0 to ``T``
-        in steps of ``dt``.
+        The quantities ``"Real Interest Rate"`` and ``"Nominal Interest Rate"``, indexed by ``"Time"`` from 0 to
+        ``T`` in steps of ``dt``.
+        Without ``n_paths`` there is one column per quantity. With ``n_paths`` the columns are a
+        MultiIndex of the quantity and the path number (level ``"Path"``, from 0), so ``frame["Nominal Interest Rate"]``
+        has one column per path.
 
     Raises
     ------
     ValueError
         If a starting value or long-term mean is NaN or infinite, a speed or volatility is negative, NaN or
         infinite, ``rho`` is not between -1 and 1, ``T`` or ``dt`` is not positive, or ``T`` is not a multiple of
-        ``dt``.
+        ``dt``, or ``n_paths`` is below 1.
+    TypeError
+        If ``n_paths`` is not an integer or None.
 
     Examples
     --------
@@ -181,24 +201,21 @@ def simulate_vasicek_two_factor(*, r0_real: float, r0_inflation: float, a_real: 
     # The noise of the two processes has covariance rho * sigma_e * sigma_s * (1 - exp(-(a_e+a_s)*delta_t)) / (a_e+a_s).
     var_e, var_s = _integral_of_exp(2 * a_e, delta_t), _integral_of_exp(2 * a_s, delta_t) # variance of the noise of each process divided by sigma^2
     rho_noise = rho * _integral_of_exp(a_e + a_s, delta_t) / np.sqrt(var_e * var_s) # correlation of the noise of the two processes, equal to rho if a_e = a_s
-    wiener_process = BrownianMotion().generate_wiener_process(T, dt, rho_noise, rng=generator) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
+    n = check_n_paths(n_paths)
+    _, (W_1, W_2) = _wiener_paths(0, T, dt, rho_noise, generator, n) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
 
     # The increments of the Brownian motions have variance delta_t; rescaling them gives the exact noise of each process
-    noise_e = sigma_e * np.sqrt(var_e / delta_t) * np.diff(wiener_process['W1'].to_numpy())
-    noise_s = sigma_s * np.sqrt(var_s / delta_t) * np.diff(wiener_process['W2'].to_numpy())
+    noise_e = sigma_e * np.sqrt(var_e / delta_t) * np.diff(W_1, axis=0) # one row per step, one column per path
+    noise_s = sigma_s * np.sqrt(var_s / delta_t) * np.diff(W_2, axis=0)
 
-    r_e, s = np.ones(N) * r0_e, np.ones(N) * r0_s
+    r_e, s = np.ones((N, n)) * r0_e, np.ones((N, n)) * r0_s
 
     decay_e, decay_s = np.exp(-a_e * delta_t), np.exp(-a_s * delta_t)
 
-    for t in range(1,N):
+    for t in range(1,N): # all paths take the step at once
         r_e[t] = r_e[t-1] * decay_e + b_e * (1 - decay_e) + noise_e[t-1] # Real interest rate
         s[t] = s[t-1] * decay_s + b_s * (1 - decay_s) + noise_s[t-1] # Inflation rate
 
     r_s = r_e + s # Nominal interest rate as real interest rate plus inflation
 
-    data = {'Time' : time, 'Real Interest Rate' : r_e, 'Nominal Interest Rate' : r_s}
-
-    interest_rate_simulation = pd.DataFrame.from_dict(data = data).set_index('Time') # pandas 3.1 deprecates inplace = True
-
-    return interest_rate_simulation
+    return paths_frame(time, {'Real Interest Rate': r_e, 'Nominal Interest Rate': r_s}, n_paths)

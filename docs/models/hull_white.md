@@ -35,6 +35,7 @@ $$
 | `a` | speed of mean reversion, keyword-only | positive; `a = 0` is a different model (Ho-Lee) |
 | `sigma` | absolute volatility, in units of the rate, keyword-only | non-negative; 0 gives the forward curve |
 | `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+| `n_paths` | number of paths, simulated at once (optional) | None (one path) or a positive integer; see [Many paths](../api/index.md#many-paths) |
 
 `a` and `sigma` have no default values. Other values, NaN or infinity raise a `ValueError` that names the parameter.
 

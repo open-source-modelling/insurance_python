@@ -1,10 +1,13 @@
 """Brownian motion: correlated multi-dimensional increments and one- or two-dimensional Wiener processes."""
 
+from typing import Any
+
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
 from .._checks import check_correlation, check_time_grid
+from .._paths import check_n_paths, paths_frame, standard_normals
 from .._random import RNGLike, as_generator
 
 __all__ = ["correlated_brownian_motion", "BrownianMotion"]
@@ -140,9 +143,10 @@ class BrownianMotion:
 
         self.x0 = float(x0)
 
-    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: float | None = None, rng: RNGLike = None) -> pd.DataFrame:
+    def generate_wiener_process(self, T: float = 1, dt: float = 0.001, rho: float | None = None, rng: RNGLike = None,
+                                *, n_paths: int | None = None) -> pd.DataFrame:
         """
-        Sample a path of one Brownian motion, or of two correlated Brownian motions.
+        Sample paths of one Brownian motion, or of two correlated Brownian motions.
 
         Each path starts at ``x0`` and adds independent normal increments with variance ``dt``.
 
@@ -158,18 +162,27 @@ class BrownianMotion:
             Source of random numbers. An integer seed or a Generator gives reproducible results without changing
             NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
             still makes results reproducible.
+        n_paths : int, optional
+            Number of paths, keyword-only. None (the default) simulates one path and returns one column per
+            Brownian motion. An integer returns that many paths, all computed at once; see Returns. The paths are
+            the same as those of ``n_paths`` calls without ``n_paths`` that share one Generator.
 
         Returns
         -------
         pandas.DataFrame
             The values at the times 0, ``dt``, ..., ``T``, indexed by ``"Time"`` like the other simulators. Without
-            ``rho`` there is one column, ``"W"``; with ``rho`` there are two, ``"W1"`` and ``"W2"``, one for each
-            Brownian motion.
+            ``rho`` the quantity is ``"W"``; with ``rho`` there are two, ``"W1"`` and ``"W2"``, one for each
+            Brownian motion. Without ``n_paths`` there is one column per quantity. With ``n_paths`` the columns are
+            a MultiIndex of the quantity and the path number (level ``"Path"``, from 0), so ``frame["W"]`` has one
+            column per path.
 
         Raises
         ------
         ValueError
-            If ``dt`` is not positive, ``T`` is not a positive multiple of ``dt``, or ``rho`` is not between -1 and 1.
+            If ``dt`` is not positive, ``T`` is not a positive multiple of ``dt``, ``rho`` is not between -1 and 1,
+            or ``n_paths`` is below 1.
+        TypeError
+            If ``n_paths`` is not an integer or None.
 
         References
         ----------
@@ -188,30 +201,52 @@ class BrownianMotion:
         1.0   0.541752  0.199070
         1.5   0.162976  0.281900
         2.0   1.085044  1.264506
+
+        Three paths of one Brownian motion:
+
+        >>> BrownianMotion(x0=0).generate_wiener_process(2, 0.5, rng=0, n_paths=3)["W"].round(4)
+        Path       0       1       2
+        Time
+        0.0   0.0000  0.0000  0.0000
+        0.5   0.0889 -0.3788 -0.4976
+        1.0  -0.0045 -0.1231 -1.3924
+        1.5   0.4483  0.7990 -1.8331
+        2.0   0.5225  1.4687 -1.8039
         """
         generator = as_generator(rng)
-        steps = check_time_grid(T, dt) # number of subintervals of length dt
-        if rho is not None:
-            rho = check_correlation("rho", rho)
-        time = np.linspace(0, T, steps + 1) # the same time grid as the other simulators
-        # A Brownian motion starts at x0 and adds independent normal increments with variance dt. Each path is the cumulative sum
-        # of its increments, with x0 put first so that the sums are added in the same order as a step-by-step loop would add them
+        n = check_n_paths(n_paths)
+        time, paths = _wiener_paths(self.x0, T, dt, rho, generator, n)
+        names = ['W'] if rho is None else ['W1', 'W2']
+        return paths_frame(time, dict(zip(names, paths, strict=True)), n_paths)
 
-        if rho is None: # if rho is empty, generate a one-dimensional Brownian motion
 
-            dW = generator.normal(scale = np.sqrt(dt), size = steps)
+def _wiener_paths(x0: float, T: float, dt: float, rho: float | None, generator: Any, n_paths: int) -> tuple[np.ndarray, list[np.ndarray]]:
+    """
+    The time grid and the paths of one Brownian motion, or of two with correlation ``rho``.
 
-            W = np.cumsum(np.concatenate(([self.x0], dW)))
+    Each path is an array with one row per time and one column per path. Shared by ``generate_wiener_process`` and
+    ``simulate_vasicek_two_factor``.
+    """
+    steps = check_time_grid(T, dt) # number of subintervals of length dt
+    if rho is not None:
+        rho = check_correlation("rho", rho)
+    time = np.linspace(0, T, steps + 1) # the same time grid as the other simulators
+    start = np.full((1, n_paths), float(x0))
+    # A Brownian motion starts at x0 and adds independent normal increments with variance dt. Each path is the cumulative sum
+    # of its increments, with x0 put first so that the sums are added in the same order as a step-by-step loop would add them
 
-            return pd.DataFrame({'W': W}, index=pd.Index(time, name='Time'))
+    if rho is None: # if rho is empty, generate a one-dimensional Brownian motion
 
-        else: # if rho is defined (including rho = 0), the output will be a 2-dimensional Brownian motion
+        dW = np.sqrt(dt) * standard_normals(generator, n_paths, (steps,)) # (steps, n_paths)
 
-            Z = generator.normal(scale = np.sqrt(dt), size = (steps, 2)) # two independent increments per step
-            dW_1 = Z[:, 0]
-            dW_2 = rho * Z[:, 0] + np.sqrt(1 - rho**2) * Z[:, 1] # entangle the second with the first to get correlation rho
+        return time, [np.cumsum(np.concatenate((start, dW)), axis=0)]
 
-            W_1 = np.cumsum(np.concatenate(([self.x0], dW_1))) # Generate first BM
-            W_2 = np.cumsum(np.concatenate(([self.x0], dW_2))) # Generate second BM
+    # if rho is defined (including rho = 0), the output will be a 2-dimensional Brownian motion
+    Z = np.sqrt(dt) * standard_normals(generator, n_paths, (steps, 2)) # two independent increments per step: (steps, 2, n_paths)
+    dW_1 = Z[:, 0, :]
+    dW_2 = rho * Z[:, 0, :] + np.sqrt(1 - rho**2) * Z[:, 1, :] # entangle the second with the first to get correlation rho
 
-            return pd.DataFrame({'W1': W_1, 'W2': W_2}, index=pd.Index(time, name='Time'))
+    W_1 = np.cumsum(np.concatenate((start, dW_1)), axis=0) # Generate first BM
+    W_2 = np.cumsum(np.concatenate((start, dW_2)), axis=0) # Generate second BM
+
+    return time, [W_1, W_2]

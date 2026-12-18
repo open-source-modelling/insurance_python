@@ -34,6 +34,7 @@ All parameters are keyword-only and have no default values.
 | `sigma` | absolute volatility, in units of the rate: 0.01 is about 1 percentage point a year | non-negative; 0 gives the deterministic path $b + (r_0 - b)e^{-at}$ |
 | `T`, `dt` | end of the simulation and time step, in years | positive, and `T` a multiple of `dt` |
 | `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+| `n_paths` | number of paths, simulated at once (optional) | None (one path) or a positive integer; see [Many paths](../api/index.md#many-paths) |
 
 Other values, NaN or infinity raise a `ValueError` that names the parameter. The names and checks are the same as in
 the other simulators; see [Model parameters](../api/index.md#model-parameters).
@@ -67,6 +68,36 @@ Time
 1.5        0.110748
 2.0        0.091867
 ```
+
+## Many paths
+
+`n_paths` simulates many paths in one call. Starting at 1%, the rate at time $t$ is normal with mean
+$b + (r_0 - b)e^{-at}$ and standard deviation $\sigma\sqrt{(1 - e^{-2at}) / (2a)}$; 10,000 paths reproduce both:
+
+```python
+import numpy as np
+from insurance_python import simulate_vasicek_one_factor
+
+r0, a, b, sigma = 0.01, 0.5, 0.04, 0.01
+paths = simulate_vasicek_one_factor(r0=r0, a=a, b=b, sigma=sigma, T=10, dt=0.25, rng=1, n_paths=10000)
+rates = paths["Interest Rate"]        # one row per time, one column per path
+print(rates.shape)
+
+t = np.array([1.0, 5.0, 10.0])
+simulated = rates.loc[t]
+exact_mean = b + (r0 - b) * np.exp(-a * t)
+exact_sd = sigma * np.sqrt((1 - np.exp(-2 * a * t)) / (2 * a))
+print(np.column_stack([simulated.mean(axis=1), exact_mean, simulated.std(axis=1), exact_sd]).round(4))
+```
+
+```text
+(41, 10000)
+[[0.0218 0.0218 0.008  0.008 ]
+ [0.0375 0.0375 0.0098 0.01  ]
+ [0.0397 0.0398 0.01   0.01  ]]
+```
+
+The columns are the simulated and exact means and the simulated and exact standard deviations at 1, 5 and 10 years.
 
 The script [`examples/vasicek_one_factor/maximum_likelihood_validation.py`](https://github.com/open-source-modelling/insurance_python/tree/main/examples/vasicek_one_factor)
 simulates a long path and checks that maximum likelihood estimation recovers the parameters.

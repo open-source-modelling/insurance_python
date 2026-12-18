@@ -22,6 +22,24 @@ Every function that draws random numbers takes an `rng` argument:
 - `None`, the default, uses NumPy's global random state, as before the package existed, so `np.random.seed` still
   makes results reproducible.
 
+## Many paths
+
+Monte Carlo work needs many paths. Every simulator, and `BrownianMotion.generate_wiener_process`, takes a
+keyword-only `n_paths` argument that simulates them all at once, with array operations over the paths instead of a
+Python loop over calls:
+
+- `n_paths=None`, the default, simulates one path and returns one column per quantity, for example
+  `"Interest Rate"`.
+- `n_paths=1000` returns 1,000 paths. The DataFrame is still indexed by `"Time"`, and its columns are a MultiIndex
+  of the quantity and the path number (level `"Path"`, from 0). `frame["Interest Rate"]` has one column per path,
+  so `frame["Interest Rate"].iloc[-1]` holds the rates at the last time and `frame["Interest Rate"][3]` is path 3.
+  `n_paths=1` gives this layout with one path.
+- The paths are the same as those of `n_paths` calls for one path that share one Generator (or NumPy's global
+  random state), so `n_paths` changes the speed, not the result. For 2,000 Vasicek paths of 10 years with
+  `dt = 0.01`, one call with `n_paths` takes about 0.06 seconds, against about 3 seconds for 2,000 calls.
+
+[`ZeroCouponBond.price`][insurance_python.ZeroCouponBond.price] simulates its scenarios this way.
+
 ## Model parameters
 
 The simulators of [Short rates](short_rates.md) and [Simulation](simulation.md) and
@@ -42,6 +60,7 @@ The simulators of [Short rates](short_rates.md) and [Simulation](simulation.md) 
   | `sigma` | volatility: absolute (in units of the rate) for Vasicek and Hull-White, relative for Dothan and Black-Scholes | non-negative; 0 gives the deterministic path | all simulators |
   | `rho` | correlation of two Brownian motions | between -1 and 1 | two-factor Vasicek, `BrownianMotion` |
   | `T`, `dt` | end of the simulation and time step, in years | positive, and `T` a multiple of `dt` | all simulators except Hull-White |
+  | `n_paths` | number of paths (optional) | None (one path) or a positive integer | all simulators, `BrownianMotion` |
 
   The two-factor Vasicek model has one parameter per process, named with the suffixes `_real` and `_inflation`,
   for example `a_real` and `a_inflation`.

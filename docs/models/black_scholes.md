@@ -28,6 +28,7 @@ All parameters are keyword-only and have no default values.
 | `sigma` | volatility of the returns | non-negative; 0 gives $S_0 e^{\mu t}$ |
 | `T`, `dt` | end of the simulation and time step, in years | positive, and `T` a multiple of `dt` |
 | `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+| `n_paths` | number of paths, simulated at once (optional) | None (one path) or a positive integer; see [Many paths](../api/index.md#many-paths) |
 
 Other values, NaN or infinity raise a `ValueError` that names the parameter.
 
@@ -60,19 +61,19 @@ Time
 ## Risk-neutral test
 
 Economic scenario generators are often checked with a martingale test: under the risk-neutral measure, with the
-drift equal to the risk-free rate, the discounted expected price equals today's price. One generator shared by all
-scenarios gives a reproducible test.
+drift equal to the risk-free rate, the discounted expected price equals today's price. `n_paths` simulates all
+scenarios in one call.
 
 ```python
 import numpy as np
 from insurance_python import simulate_black_scholes
 
 S0, mu, sigma, T, dt = 100, 0.05, 0.3, 10, 0.5
-rng = np.random.default_rng(1)  # one generator shared by all scenarios
 n_scenarios = 20000
 
-final_prices = np.array([simulate_black_scholes(S0=S0, mu=mu, sigma=sigma, T=T, dt=dt, rng=rng).iloc[-1, 0] for _ in range(n_scenarios)])
-print(round(np.mean(final_prices) / np.exp(mu * T), 1))  # discounted mean, close to S0 = 100
+paths = simulate_black_scholes(S0=S0, mu=mu, sigma=sigma, T=T, dt=dt, rng=1, n_paths=n_scenarios)
+final_prices = paths["Price"].iloc[-1]  # the price at T in each scenario
+print(round(final_prices.mean() / np.exp(mu * T), 1))  # discounted mean, close to S0 = 100
 ```
 
 ```text
