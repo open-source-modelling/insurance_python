@@ -144,6 +144,16 @@ def test_non_positive_or_nan_observed_maturity_raises(M):
     with pytest.raises(ValueError, match="positive"):
         sw_calibrate(M, np.array([0.01, 0.02, 0.03]), ufr=ufr, alpha=alpha)
 
+# alpha must be finite and positive in both calibration and extrapolation
+@pytest.mark.parametrize("invalid_alpha", [0, -0.1, np.inf, np.nan])
+def test_alpha_must_be_finite_and_positive(invalid_alpha):
+    with pytest.raises(ValueError, match="alpha must be a positive number"):
+        sw_calibrate(M_Obs, r_Obs, ufr=ufr, alpha=invalid_alpha)
+
+    b = sw_calibrate(M_Obs, r_Obs, ufr=ufr, alpha=alpha)
+    with pytest.raises(ValueError, match="alpha must be a positive number"):
+        sw_extrapolate(M_Target, M_Obs, b, ufr=ufr, alpha=invalid_alpha)
+
 # ---------------------------------------------------------------------------------------------------------------------
 # sw_extrapolate
 

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import importlib
 from insurance_python import alpha_gap, calibrate_alpha
 
 M_Obs = np.array([1, 2, 4, 5, 6, 7])
@@ -22,6 +23,27 @@ def test_column_vectors_give_same_result():
 def test_returns_lower_bound_when_already_within_tolerance():
     assert alpha_gap(M_Obs, r_Obs, ufr=0.042, alpha=0.3, tau=Tau) < 0
     assert calibrate_alpha(M_Obs, r_Obs, ufr=0.042, alpha_min=0.3, alpha_max=0.5, tau=Tau, tol=Precision, max_iter=1000) == 0.3
+
+# Exact tolerance matches at either endpoint return that endpoint without searching
+@pytest.mark.parametrize(
+    ("gap_values", "expected"),
+    [((0.0, 1.0), 0.05), ((1.0, 0.0), 0.5)],
+)
+def test_exact_tolerance_at_endpoint_returns_endpoint(monkeypatch, gap_values, expected):
+    smith_wilson = importlib.import_module("insurance_python.yield_curves.smith_wilson")
+    gaps = iter(gap_values)
+    monkeypatch.setattr(smith_wilson, "alpha_gap", lambda *args, **kwargs: next(gaps))
+
+    assert calibrate_alpha(
+        M_Obs,
+        r_Obs,
+        ufr=0.04,
+        alpha_min=0.05,
+        alpha_max=0.5,
+        tau=Tau,
+        tol=Precision,
+        max_iter=1000,
+    ) == expected
 
 def test_raises_when_no_alpha_in_interval_meets_the_tolerance():
     with pytest.raises(ValueError, match="larger than tau"):

@@ -177,3 +177,8 @@ def test_nan_raises():
     data[5] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         optimal_block_length(data)
+
+# A constant series has no significant autocorrelation, so it falls back to a normal bootstrap block length
+def test_constant_series_uses_normal_bootstrap_fallback():
+    with pytest.warns(RuntimeWarning, match="invalid value encountered"):
+        assert optimal_block_length(np.ones(30)) == 1.0

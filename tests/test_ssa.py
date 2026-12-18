@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 import warnings
+import importlib
 from insurance_python import SSA
 
 
@@ -31,6 +32,12 @@ def test_invalid_r0_raises_value_error(series):
         s.reconstruction(99)
     with pytest.raises(ValueError, match="must be less than or equal to the embedding dimension"):
         s._check_n_values(99)
+
+# None, an empty array and a non-integer array are invalid r0 values
+@pytest.mark.parametrize("r0", [None, np.array([]), np.array([1.5])])
+def test_invalid_r0_values_raise(series, r0):
+    with pytest.raises(ValueError, match="r0 must be"):
+        SSA(series, 24).reconstruction(r0)
 
 # A scalar r0 is the number of eigen-triples, an array r0 contains 0-based indices (also when it has one element)
 def test_r0_scalar_is_count_array_is_indices(series):
@@ -128,6 +135,12 @@ def test_eigen_triple_index_out_of_range_raises_value_error():
 @pytest.mark.parametrize("lags", [0, -10])
 def test_non_positive_L0_raises(series, lags):
     with pytest.raises(ValueError, match="at least 1"):
+        SSA(series, lags)
+
+# A float, text, boolean or array is not an integer lag count
+@pytest.mark.parametrize("lags", [24.0, "24", True, np.array([24])])
+def test_non_integer_L0_raises(series, lags):
+    with pytest.raises(TypeError, match="lags is not an integer"):
         SSA(series, lags)
 
 # NumPy integers used to raise "lags is not an integer", also the best_L0 returned by crossval_lags
@@ -258,6 +271,11 @@ def test_plot_singular_values_needs_an_integer(series, n_values):
     with pytest.raises(TypeError, match="n_values must be an integer"):
         SSA(series, 24).plot_singular_values(n_values)
 
+# Omitting n_values uses the smaller of the embedding dimension and 30
+def test_plot_singular_values_uses_default_number(series):
+    fig = SSA(series, 24).plot_singular_values(kind="scree")
+    assert fig.axes[0].get_title() == "First 24 Singular Values"
+
 # A 2-D grouping array used to pass the checks and fail later with an IndexError
 def test_grouping_array_must_be_one_dimensional(series):
     s = SSA(series, 24)
@@ -276,6 +294,49 @@ def test_must_be_positive_checks_every_element(series):
     with pytest.raises(ValueError, match="all positive"):
         s._check_positive(np.array([[1, -2, 3]]))
     assert s._check_positive(np.array([[1, 2, 3]]))
+
+# The helper accepts a non-negative integer and rejects unsupported types
+def test_check_positive_accepts_integer_and_rejects_unsupported_type(series):
+    s = SSA(series, 24)
+    assert s._check_positive(0)
+    with pytest.raises(TypeError, match="Input must be an integer"):
+        s._check_positive("0")
+
+# Each grouping validation error names the invalid input
+def test_grouping_validation_errors(series):
+    s = SSA(series, 24)
+
+    with pytest.raises(ValueError, match="G0 must be a non-empty"):
+        s.grouping(None)
+
+    class BadArray:
+        def __array__(self, dtype=None, copy=None):
+            raise ValueError("cannot convert")
+
+    with pytest.raises(TypeError, match="G0 must be an array"):
+        s.grouping(BadArray())
+
+    G = np.zeros(s.L + 1, dtype=int)
+    G[0] = -1
+    with pytest.raises(ValueError, match="all positive"):
+        s.grouping(G)
+
+    G = np.zeros(s.L + 1, dtype=int)
+    G[:4] = [1, 1, 3, 3]
+    with pytest.raises(ValueError, match="must not have any gaps"):
+        s.grouping(G)
+
+    with pytest.raises(ValueError, match="length\\(G0\\)"):
+        s.grouping(np.zeros(s.L, dtype=int))
+
+# Plotting libraries are imported lazily and a missing optional dependency has an actionable error
+def test_missing_plotting_dependency_has_install_message(monkeypatch):
+    def missing_module(name):
+        raise ImportError("missing")
+
+    monkeypatch.setattr(importlib, "import_module", missing_module)
+    with pytest.raises(ImportError, match=r"pip install insurance-python\[plot\]"):
+        SSA(np.arange(30), 4).plot_singular_values(2)
 
 # crossval_r0 and backtest used to warn that lags was reduced, although the user's lags suits the whole series.
 # They now reduce L for the shorter in-sample part themselves, which gives the same results without the warning
