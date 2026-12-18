@@ -6,7 +6,6 @@ import pytest
 import warnings
 from insurance_python import SSA
 
-warnings.filterwarnings("ignore", category=UserWarning) # plt.show() on the Agg backend
 
 @pytest.fixture
 def series():
@@ -47,9 +46,9 @@ def test_wcorrelation_matches_definition(series):
     s = SSA(series, 24)
     G = np.zeros(s.L + 1, dtype=int)
     G[0], G[1:3], G[3] = 1, 2, 3
-    C = s.wcorrelation(G, "off")
+    C = s.wcorrelation(G)
 
-    Y = s.grouping(G, "off")
+    Y = s.grouping(G)
     N, Lw = s.N, s.L + 1
     K = N - Lw + 1
     w = np.array([min(i, Lw, K, N - i + 1) for i in range(1, N + 1)])
@@ -66,13 +65,13 @@ def test_crossval_L0_does_not_add_mean_twice():
     t = np.arange(120)
     x = 10 + np.sin(2*np.pi*t/12)
     s = SSA(x, 24)
-    best_L0, best_rmse = s.crossval_L0(2, 0.9, 5, "off")
+    best_L0, best_rmse = s.crossval_L0(2, 0.9, 5)
     assert best_rmse == pytest.approx(0, abs=1e-6)
 
 # The plotted forecast mean is the mean of the bootstrap samples
 def test_fan_chart_mean(series):
     s = SSA(series, 24, rng=1)
-    xM, xCi, xSamp = s.forecast(3, 12, n_samples=50, display="on")
+    xM, xCi, xSamp = s.forecast(3, 12, n_samples=50, plot=True)
     line = [ln for ln in plt.gca().get_lines() if ln.get_label() == "Forecast Mean"][0]
     assert np.allclose(line.get_ydata(), xSamp.mean(axis=0))
 
@@ -98,19 +97,19 @@ def test_backtest(series, q):
 # Plot labels describe what is plotted: the in-sample L actually used, and which eigen-triples were used
 def test_crossval_plot_titles(series):
     s = SSA(series, 60) # the 90% in-sample part has 108 observations, so its L is reduced to 54
-    s.crossval_r0(0.9, 5, "on")
+    s.crossval_r0(0.9, 5, plot=True)
     assert plt.gca().get_title() == "Cross-validation of r with L = 54"
     assert plt.gca().get_xlabel() == "r (number of eigen-triples)"
-    s.crossval_L0(3, 0.9, 5, "on")
+    s.crossval_L0(3, 0.9, 5, plot=True)
     assert plt.gca().get_title() == "Cross-validation of L with r0 = 3"
-    s.crossval_L0(np.array([0, 2]), 0.9, 5, "on")
+    s.crossval_L0(np.array([0, 2]), 0.9, 5, plot=True)
     assert plt.gca().get_title() == "Cross-validation of L with eigen-triples [0, 2]"
 
 # grouping() used to add the mean to every component, so the components did not add up to the series
 def test_grouped_components_add_up_to_the_series(series):
     s = SSA(series, 24)
     G = np.array([1, 1, 2, 2] + [3] * (s.L + 1 - 4))
-    components = s.grouping(G, "off")
+    components = s.grouping(G)
     assert np.allclose(components.sum(axis=0) + s.mX, series)
 
 # When lags = N / 2 there are only L eigen-triples; index L used to raise an IndexError
@@ -123,7 +122,7 @@ def test_eigen_triple_index_out_of_range_raises_value_error():
     G = np.zeros(s.L + 1, dtype=int)
     G[0], G[60] = 1, 1
     with pytest.raises(ValueError, match="beyond the 60 that exist"):
-        s.grouping(G, "off")
+        s.grouping(G)
 
 # lags = 0 used to be accepted (a window of one observation) and a negative lags silently made positive
 @pytest.mark.parametrize("lags", [0, -10])
@@ -135,7 +134,7 @@ def test_non_positive_L0_raises(series, lags):
 def test_numpy_integer_L0(series):
     s = SSA(series, np.int64(24))
     assert s.L == 24
-    best_L0, _ = s.crossval_L0(2, 0.9, 5, "off")
+    best_L0, _ = s.crossval_L0(2, 0.9, 5)
     assert SSA(series, best_L0).L == best_L0
 
 # The recurrent forecast divides by 1 - nu2, where nu2 is the sum of the squared last components of the selected
@@ -224,9 +223,9 @@ def test_L0_none_is_half_the_observations(series):
 def test_invalid_qInSample_raises(series, q):
     s = SSA(series, 24)
     with pytest.raises(ValueError, match="strictly between 0 and 1"):
-        s.crossval_r0(q, 5, "off")
+        s.crossval_r0(q, 5)
     with pytest.raises(ValueError, match="strictly between 0 and 1"):
-        s.crossval_L0(3, q, 5, "off")
+        s.crossval_L0(3, q, 5)
     if q is not None and not isinstance(q, str):
         with pytest.raises(ValueError, match="strictly between 0 and 1"):
             s.backtest(3, [0.8, q])
@@ -235,7 +234,7 @@ def test_invalid_qInSample_raises(series, q):
 def test_qInSample_leaving_too_few_observations_raises(series):
     s = SSA(series, 24)
     with pytest.raises(ValueError, match="leaves 1 of 120 observations in-sample"):
-        s.crossval_r0(0.01, 5, "off")
+        s.crossval_r0(0.01, 5)
     with pytest.raises(ValueError, match="leaves 1 of 120 observations in-sample"):
         s.backtest(3, [0.01])
 
@@ -243,8 +242,8 @@ def test_qInSample_leaving_too_few_observations_raises(series):
 @pytest.mark.parametrize("q", [0.5, np.float64(0.9), 0.99])
 def test_valid_qInSample(series, q):
     s = SSA(series, 24)
-    _, rmse_r = s.crossval_r0(q, 5, "off")
-    _, rmse_L = s.crossval_L0(3, q, 5, "off")
+    _, rmse_r = s.crossval_r0(q, 5)
+    _, rmse_L = s.crossval_L0(3, q, 5)
     testRMSE, _ = s.backtest(3, [q])
     assert np.isfinite(rmse_r).all() and np.isfinite(rmse_L).all() and np.isfinite(testRMSE).all()
 
@@ -265,11 +264,11 @@ def test_grouping_array_must_be_one_dimensional(series):
     G = np.zeros((1, s.L + 1), dtype=int)
     G[0, :4] = [1, 1, 2, 2]
     with pytest.raises(ValueError, match="one-dimensional"):
-        s.grouping(G, "off")
+        s.grouping(G)
     with pytest.raises(ValueError, match="one-dimensional"):
-        s.wcorrelation(G, "off")
+        s.wcorrelation(G)
     with pytest.raises(TypeError, match="G0 must be a numpy array"):
-        s.grouping(list(G[0]), "off")
+        s.grouping(list(G[0]))
 
 # mustBePositive used to test each row with np.all, so it missed a negative entry next to positive ones
 def test_must_be_positive_checks_every_element(series):
@@ -284,8 +283,60 @@ def test_crossval_r0_and_backtest_do_not_warn(series):
     s = SSA(series, 60)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        s.crossval_r0(0.9, 5, "off")
+        s.crossval_r0(0.9, 5)
         _, xF = s.backtest(3, np.array([0.9, 0.8]))
     # The 80% in-sample part has 96 observations, so its L is reduced to 48
     xM, _, _ = SSA(series[:96], 48).forecast(3, 24, n_samples=None)
-    assert np.allclose(xF[:, 0], xM[0, 96:])
+    assert np.allclose(xF[:, 0], xM[0, 96:])
+
+# The methods used to draw a plot by default and call plt.show(), which blocks a script until the window is closed.
+# Now they compute without plotting by default, and plotting never calls plt.show()
+@pytest.fixture
+def no_show(monkeypatch):
+    def fail():
+        raise AssertionError("plt.show() was called")
+    monkeypatch.setattr(plt, "show", fail)
+
+def test_no_plot_by_default(series, no_show):
+    plt.close("all")
+    s = SSA(series, 24, rng=0)
+    G = np.zeros(25, dtype=int)
+    G[:2], G[2:4] = 1, 2
+    s.grouping(G)
+    s.wcorrelation(G)
+    s.forecast(3, 5, n_samples=10)
+    s.crossval_r0(0.9, 5)
+    s.crossval_L0(3, 0.9, 5)
+    assert plt.get_fignums() == []
+
+def test_plotting_does_not_call_show(series, no_show):
+    s = SSA(series, 24, rng=0)
+    G = np.zeros(25, dtype=int)
+    G[:2], G[2:4] = 1, 2
+    s.grouping(G, plot=True)
+    s.wcorrelation(G, plot=True)
+    s.forecast(3, 5, n_samples=10, plot=True)
+    s.crossval_r0(0.9, 5, plot=True)
+    s.crossval_L0(3, 0.9, 5, plot=True)
+    s.scatterplotsEigenvectors(G)
+    s.plotSingularValues(10)
+    plt.close("all")
+
+def test_plot_methods_return_the_figure(series):
+    s = SSA(series, 24)
+    G = np.zeros(25, dtype=int)
+    G[:2] = 1
+    for draw in (lambda: s.plotSingularValues(10, "scree"), lambda: s.scatterplotsEigenvectors(G)):
+        fig = draw()
+        assert isinstance(fig, matplotlib.figure.Figure)
+        assert plt.gcf() is fig
+    plt.close("all")
+
+def test_plot_is_keyword_only(series):
+    s = SSA(series, 24)
+    with pytest.raises(TypeError):
+        s.crossval_r0(0.9, 5, True)
+
+def test_unknown_plot_kind_raises(series):
+    with pytest.raises(ValueError, match="Available kinds"):
+        SSA(series, 24).plotSingularValues(10, "pie")

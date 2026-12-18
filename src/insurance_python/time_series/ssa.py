@@ -50,7 +50,10 @@ class SSA:
     [`crossval_r0`][insurance_python.SSA.crossval_r0], [`crossval_L0`][insurance_python.SSA.crossval_L0] and
     [`backtest`][insurance_python.SSA.backtest].
 
-    The plotting methods need matplotlib and seaborn: ``pip install insurance-python[plot]``.
+    The methods compute without plotting by default. ``plot=True`` also draws a figure, and
+    ``plotSingularValues`` and ``scatterplotsEigenvectors`` return the figure they draw. No method calls
+    ``matplotlib.pyplot.show()``: a notebook shows the figures by itself, and a script calls it once at the end.
+    Plotting needs matplotlib and seaborn: ``pip install insurance-python[plot]``.
 
     Parameters
     ----------
@@ -338,7 +341,7 @@ class SSA:
         return [ft, max_singular_values]        
     
 
-    def grouping(self, G: np.ndarray, display:str = "on")-> np.ndarray:
+    def grouping(self, G: np.ndarray, *, plot: bool = False)-> np.ndarray:
         """
         Group eigen-triples into components.
 
@@ -350,8 +353,9 @@ class SSA:
         ----------
         G : numpy.ndarray
             Group number of each of the ``L + 1`` eigen-triples. The numbers must run from 1 without gaps.
-        display : {"on", "off"}, default "on"
-            "on" plots the components (needs matplotlib).
+        plot : bool, default False
+            True also draws the components in a new figure (needs matplotlib). Keyword-only.
+            In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
 
         Returns
         -------
@@ -372,7 +376,7 @@ class SSA:
             y[ii-1, :] = self.hankelization(tmp_y) # the mean is not added, so that the components add up to the centred series
 
 
-        if display == 'on':
+        if plot:
             plt.figure(figsize=(8, 2 * m))  # Adjust figure size as needed
             
             for ii in range(0, m):
@@ -381,9 +385,8 @@ class SSA:
                 plt.xlim([0, self.N])
                 plt.title(f'Component {ii + 1}')
                 plt.xlabel('Obs')
-                plt.ylabel(f'$x_{{{ii + 1}}}$')     
+                plt.ylabel(f'$x_{{{ii + 1}}}$')
             plt.tight_layout()
-            plt.show()
 
         return y
 
@@ -421,7 +424,7 @@ class SSA:
         Rz = R + np.tile(z, (m, 1))
         return np.asarray(Rz)
 
-    def forecast(self, r0:npt.ArrayLike, M:int, n_samples:int | None=100, display:str="off")-> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+    def forecast(self, r0:npt.ArrayLike, M:int, n_samples:int | None=100, *, plot: bool = False)-> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
         """
         Forecast the signal with the recursive SSA algorithm.
 
@@ -436,8 +439,10 @@ class SSA:
             ``xCi`` and ``xSamp`` have no columns.
         n_samples : int or None, default 100
             Number of bootstrap samples for the confidence intervals. None skips the bootstrap.
-        display : ('on', 'off'), default "off"
-            "on" plots the history, the bootstrap forecasts and the 95% interval (needs matplotlib).
+        plot : bool, default False
+            True also draws the history, the bootstrap forecasts and the 95% interval in a new figure (needs
+            matplotlib and the bootstrap, so ``n_samples`` must not be None). Keyword-only.
+            In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
 
         Returns
         -------
@@ -480,7 +485,7 @@ class SSA:
             xCi = xCi + self.mX
             xSamp = xSamp + self.mX
 
-            if display == "on":
+            if plot:
                 # Assuming self.x, self.mX, xSamp, and M are defined
                 inSamp = int(np.floor(0.1 * np.max(self.x.shape)))
                 Dy = np.arange(1, inSamp + 1)
@@ -512,7 +517,6 @@ class SSA:
                 plt.legend()
                 plt.grid(True)
                 plt.tight_layout()
-                plt.show()        
             return xM, xCi, xSamp
 
         return xM, None, None
@@ -564,7 +568,7 @@ class SSA:
 
         return yNew
 
-    def plotSingularValues(self, n_values: int | None = None, display: str = 'double') -> None:
+    def plotSingularValues(self, n_values: int | None = None, kind: str = 'double') -> Any:
         """
         Plot the singular values and their cumulative share of the variance.
 
@@ -574,15 +578,21 @@ class SSA:
         ----------
         n_values : int, optional
             Number of singular values to plot. The default is ``min(L, 30)``.
-        display : {"double", "scree", "cm"}, default "double"
+        kind : {"double", "scree", "cm"}, default "double"
             "scree" plots the singular values, "cm" their cumulative share of the variance, and "double" both.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            The new figure, for example to save it with ``fig.savefig("singular_values.png")``.
+            In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
 
         Raises
         ------
         TypeError
             If ``n_values`` is not an integer.
         ValueError
-            If ``display`` is not one of the options, or ``n_values`` is below 1 or above ``L``.
+            If ``kind`` is not one of the options, or ``n_values`` is below 1 or above ``L``.
         """
 
         if n_values is None:
@@ -594,11 +604,13 @@ class SSA:
         Drel = np.cumsum(D**2) / np.sum(D**2) # Variance explained is proportional to the squared singular values
 
         # make plot
-        plt.figure()
-        display_lower = display.lower()
+        kind_lower = kind.lower()
+        if kind_lower not in ('double', 'scree', 'cm'):
+            raise ValueError('Available kinds are: double, scree, cm')
+        fig = plt.figure()
         components = np.arange(1, n_values + 1) # number components from 1 in both plots
 
-        if display_lower == 'double':
+        if kind_lower == 'double':
             # plot singular values
             plt.subplot(2, 1, 1)
             plt.stem(components, D[:n_values])
@@ -612,23 +624,21 @@ class SSA:
             plt.ylabel('share of variance')
             plt.title('Cumulative contribution to variance')
             plt.tight_layout()
-        elif display_lower == 'cm':
+        elif kind_lower == 'cm':
             plt.bar(components, Drel[:n_values])
             plt.xlabel('Number of components')
             plt.ylabel('share of variance')
             plt.title('Cumulative contribution to variance')
-        elif display_lower == 'scree':
+        else: # 'scree'
             plt.stem(components, D[:n_values])
             plt.title(f'First {n_values} Singular Values')
             plt.xlabel('Component')
             plt.ylabel('singular value')
-        else:
-            raise ValueError('Available display options are: double, scree, cm')
 
-        plt.show()
+        return fig
 
 
-    def wcorrelation(self, G:np.ndarray, display:str='on')-> np.ndarray:
+    def wcorrelation(self, G:np.ndarray, *, plot: bool = False)-> np.ndarray:
         """
         Weighted correlation (w-correlation) matrix of grouped components.
 
@@ -638,8 +648,9 @@ class SSA:
         ----------
         G : numpy.ndarray
             Group number of each eigen-triple, as in [`grouping`][insurance_python.SSA.grouping].
-        display : {"on", "off"}, default "on"
-            "on" draws a heat map of the absolute values (needs seaborn).
+        plot : bool, default False
+            True also draws a heat map of the absolute values in a new figure (needs seaborn). Keyword-only.
+            In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
 
         Returns
         -------
@@ -650,7 +661,7 @@ class SSA:
         # Validate G0
         G = self.validateG0(G)
         
-        Y = self.grouping(G, "off")
+        Y = self.grouping(G)
         n_obs = Y.shape[1]  # nobs: number of observations; nvar: number of variables
 
         # ---------------- compute weights ---------------
@@ -670,15 +681,14 @@ class SSA:
         C = temp / np.sqrt(R * R[:, np.newaxis])  # Matrix of Weighted Correlation Coefficients
         # -------------------------------------------------
         # plot w-correlation matrix
-        if display == 'on':
+        if plot:
             plt.figure()
             sns.heatmap(np.abs(C))
             plt.title('w-correlation matrix')
-            plt.show()
 
         return np.asarray(C)
 
-    def scatterplotsEigenvectors(self, G: np.ndarray) -> None:
+    def scatterplotsEigenvectors(self, G: np.ndarray) -> Any:
         """
         Plot pairs of eigenvectors to show the periodicity of their component.
 
@@ -688,6 +698,11 @@ class SSA:
         ----------
         G : numpy.ndarray
             Group number of each eigen-triple, as in [`grouping`][insurance_python.SSA.grouping].
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            The new figure. In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
         """
         self.validateG0(G)
         
@@ -696,7 +711,7 @@ class SSA:
         all_pos = np.arange(0, len_g)
 
         # draw figure
-        plt.figure()
+        fig = plt.figure()
         for k in range(1, max_group + 1):
             indices = all_pos[G == k]  # Adjust for 0-based indexing
             if np.max(indices.shape) == 2:
@@ -711,9 +726,9 @@ class SSA:
                 plt.axis('equal')  # Equal scaling for both axes
             else:
                 print(f'Component {k} corresponds to {np.max(indices.shape)} singular vectors; scatter plot not possible.')
-        plt.show()
+        return fig
 
-    def crossval_r0(self, in_sample_share:float = 0.9, n_tests:int = 100, display:str = "on")-> tuple[int, np.ndarray]:
+    def crossval_r0(self, in_sample_share:float = 0.9, n_tests:int = 100, *, plot: bool = False)-> tuple[int, np.ndarray]:
         """
         Choose the number of eigen-triples by cross-validation.
 
@@ -726,8 +741,9 @@ class SSA:
             Share of the observations in the in-sample part, strictly between 0 and 1.
         n_tests : int, default 100
             Number of values tested, spread evenly between 2 and ``L``.
-        display : {"on", "off"}, default "on"
-            "on" plots the errors (needs matplotlib).
+        plot : bool, default False
+            True also draws the errors in a new figure (needs matplotlib). Keyword-only.
+            In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
 
         Returns
         -------
@@ -770,7 +786,7 @@ class SSA:
 
         best_rmse = totErr[best_idx]
 
-        if display == "on":
+        if plot:
             plt.figure(figsize=(10, 5))
             plt.plot(array_test, np.log(outErr), 'd', label='outError', markersize=7)
             plt.plot(array_test, np.log(inErr), 's', label='inError', markersize=7)
@@ -782,12 +798,11 @@ class SSA:
             plt.grid(True)
             plt.xlim([array_test[0, 0], array_test[-1, 0]]) # plain numbers: NumPy deprecates turning 1-element arrays into numbers
             plt.tight_layout()
-            plt.show()
-        
+
         return best_r0, best_rmse
 
 
-    def crossval_L0(self, r0:npt.ArrayLike, in_sample_share: float = 0.9, n_tests: int = 100, display: str = "on")-> tuple[int, np.ndarray]:
+    def crossval_L0(self, r0:npt.ArrayLike, in_sample_share: float = 0.9, n_tests: int = 100, *, plot: bool = False)-> tuple[int, np.ndarray]:
         """
         Choose the number of lags by cross-validation.
 
@@ -805,8 +820,9 @@ class SSA:
         n_tests : int, default 100
             Number of values tested, spread evenly from the smallest number of lags that can use the selected
             eigen-triples (the highest selected 0-based index plus 1) to half the in-sample length.
-        display : {"on", "off"}, default "on"
-            "on" plots the errors (needs matplotlib).
+        plot : bool, default False
+            True also draws the errors in a new figure (needs matplotlib). Keyword-only.
+            In a script, call ``matplotlib.pyplot.show()`` to open it; a notebook shows it by itself.
 
         Returns
         -------
@@ -849,7 +865,7 @@ class SSA:
         best_L0 = array_test[best_idx,0]
         best_rmse = totErr[best_idx]
 
-        if display == "on":
+        if plot:
             plt.figure(figsize=(10, 5))
             plt.plot(array_test, np.log(outErr), 'd', label='outError', markersize=7)
             plt.plot(array_test, np.log(inErr), 's', label='inError', markersize=7)
@@ -866,7 +882,6 @@ class SSA:
             plt.grid(True)
             plt.xlim([array_test[0, 0], array_test[-1, 0]]) # plain numbers: NumPy deprecates turning 1-element arrays into numbers
             plt.tight_layout()
-            plt.show()
 
         return best_L0, best_rmse
 

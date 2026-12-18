@@ -17,7 +17,9 @@ Basic SSA has four steps:
 
 The [`SSA`][insurance_python.SSA] class runs the first two steps when it is created. Its methods reconstruct the
 signal, forecast it with bootstrap confidence intervals, and help choose the number of eigen-triples and lags by
-cross-validation. The plotting methods need the `plot` extra: `pip install insurance-python[plot]`.
+cross-validation. The methods compute without plotting by default; pass `plot=True` to also draw a figure.
+No method calls `matplotlib.pyplot.show()`, so a script calls it once at the end, while a notebook shows the
+figures by itself. Plotting needs the `plot` extra: `pip install insurance-python[plot]`.
 
 ## Example
 

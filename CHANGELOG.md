@@ -64,6 +64,11 @@ The models are now one installable Python package, `insurance-python`, imported 
   | `SSA.forecast` | `num_samp` | `n_samples` |
   | `SSA.plotSingularValues` | `num_values` | `n_values` |
   | `SSA.crossval_r0`, `SSA.crossval_L0`, `SSA.backtest` | `qInSample`, `numTest` | `in_sample_share`, `n_tests` |
+- The `SSA` methods `grouping`, `wcorrelation`, `forecast`, `crossval_r0` and `crossval_L0` no longer plot by
+  default. The `display="on"`/`"off"` argument is replaced by a keyword-only `plot=False`. No method calls
+  `plt.show()` any more, which used to stop a script until each window was closed. `plotSingularValues` and
+  `scatterplotsEigenvectors` return the figure they draw, and the `display` argument of `plotSingularValues`
+  (the kind of plot) is renamed `kind`.
 - `nss_fit(maturities, rates, *, start=None)` takes the data first and an optional starting point, instead of six
   starting values before the data. Without `start` it chooses one from the data and tries several shape parameters.
   It returns an `NSSParams` named tuple instead of an array; `nss_curve(maturities, *params)` still works.
