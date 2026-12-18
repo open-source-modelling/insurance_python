@@ -17,6 +17,24 @@ motion. [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_fa
 exact joint transition distribution, so the rates on the time grid have the correct distribution whatever the size
 of `dt`. The nominal rate is the real rate plus inflation.
 
+## Parameters
+
+Each process has its own parameters, named with the suffixes `_real` (the real rate) and `_inflation`. All
+parameters are keyword-only and have no default values.
+
+| Parameters | Meaning | Allowed values |
+|------------|---------|----------------|
+| `r0_real`, `r0_inflation` | starting values | any finite number, also negative |
+| `a_real`, `a_inflation` | speeds of mean reversion | non-negative; 0 means no mean reversion |
+| `b_real`, `b_inflation` | long-term means | any finite number, also negative |
+| `sigma_real`, `sigma_inflation` | absolute volatilities, in units of the rate | non-negative |
+| `rho` | correlation of the two Brownian motions | between -1 and 1 |
+| `T`, `dt` | end of the simulation and time step, in years | positive, and `T` a multiple of `dt` |
+| `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+
+Other values, NaN or infinity raise a `ValueError` that names the parameter.
+[`ZeroCouponBond.price`][insurance_python.ZeroCouponBond.price] takes the same parameters, plus `n_scenarios`.
+
 [`ZeroCouponBond`][insurance_python.ZeroCouponBond] prices a bond paying 1 at maturity by Monte Carlo: it
 discounts with the simulated nominal rate in each scenario and averages. The maturity is set when the bond is
 created and must be a multiple of `dt` and at most `T`. The integral of the rate uses the trapezoidal rule on
@@ -31,19 +49,21 @@ matures in 1 year.
 ```python
 from insurance_python import ZeroCouponBond, simulate_vasicek_two_factor
 
-r0 = [0.014, 0.06]    # starting real rate and inflation
-a = [0.8, 1]          # mean reversion speeds
-b = [0.01, 0.015]     # long-term means
-sigma = [0.05, 0.04]  # volatilities
-rho = 0.6             # correlation
-T = 25                # years
-dt = 0.5              # half-year steps
+params = dict(
+    r0_real=0.014, r0_inflation=0.06,      # starting real rate and inflation
+    a_real=0.8, a_inflation=1.0,           # mean reversion speeds
+    b_real=0.01, b_inflation=0.015,        # long-term means
+    sigma_real=0.05, sigma_inflation=0.04, # volatilities
+    rho=0.6,                               # correlation
+    T=25,                                  # years
+    dt=0.5,                                # half-year steps
+)
 
-simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt, rng=1)
+simulation = simulate_vasicek_two_factor(**params, rng=1)
 print(simulation.head())
 
 bond = ZeroCouponBond(1)
-print(round(bond.price(r0, a, b, sigma, rho, T, dt, n_scenarios=1000, rng=1), 4))
+print(round(bond.price(**params, n_scenarios=1000, rng=1), 4))
 ```
 
 ```text

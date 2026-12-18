@@ -73,6 +73,26 @@ The models are now one installable Python package, `insurance-python`, imported 
 - `nss_fit(maturities, rates, *, start=None)` takes the data first and an optional starting point, instead of six
   starting values before the data. Without `start` it chooses one from the data and tries several shape parameters.
   It returns an `NSSParams` named tuple instead of an array; `nss_curve(maturities, *params)` still works.
+- The model parameters of the simulators are named and checked the same way (see "Model parameters" in the API
+  reference). They are keyword-only and have no default values any more; defaults such as `sigma=0.2` (20
+  percentage points a year) and `T=52` were not sensible for real use. A call in the old positional order now
+  raises a `TypeError` instead of giving a different path:
+  - `simulate_vasicek_one_factor(*, r0, a, b, sigma, T, dt, rng=None)`: the long-term mean `lam` is now `b`, as in
+    the two-factor model. `a = 0` (no mean reversion) is now valid, as it already was in the two-factor model.
+  - `simulate_vasicek_two_factor(*, r0_real, r0_inflation, a_real, a_inflation, b_real, b_inflation, sigma_real,
+    sigma_inflation, rho, T, dt, rng=None)`: the pairs `r0`, `a`, `b` and `sigma` are split into one parameter per
+    process. `ZeroCouponBond.price` takes the same names, plus `n_scenarios`.
+  - `simulate_hull_white_one_factor(t, f, *, a, sigma, rng=None)`: the data come first, as in the yield curve
+    functions.
+  - `simulate_dothan_one_factor(*, r0, mu, sigma, T, dt, rng=None)`: the drift `-a`, with `a` described as the
+    market price of risk, is now the drift rate `mu`, as in Black-Scholes: `dr = mu * r * dt + sigma * r * dW`.
+    Use `mu = -a` for the same paths.
+  - `simulate_black_scholes(*, S0, mu, sigma, T, dt, rng=None)`.
+
+  The checks are shared, so every simulator rejects the same values with the same message, which names the
+  parameter and the value (`sigma must be non-negative. Got -0.01`). New checks: `sigma` must be non-negative in
+  Hull-White, Dothan and Black-Scholes, `r0` positive in Dothan, `S0` positive in Black-Scholes, the starting
+  values and long-term means finite in the two-factor model, and the times and forward rates finite in Hull-White.
 - Return formats follow one convention. Simulators return a pandas DataFrame indexed by `"Time"`, and `SSA` returns
   1-dimensional arrays and plain numbers:
 

@@ -49,7 +49,7 @@ Pass `rng` to make a simulation reproducible without changing NumPy's global ran
 ```python
 from insurance_python import simulate_vasicek_one_factor
 
-path = simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 10, 0.5, rng=42)
+path = simulate_vasicek_one_factor(r0=0.1, a=1.0, b=0.1, sigma=0.02, T=10, dt=0.5, rng=42)
 ```
 
 `rng` also takes a `numpy.random.Generator`, so that several calls share one stream of random numbers. See
@@ -68,8 +68,9 @@ python examples/smith_wilson/main.py
 ## Coming from version 1.0.0
 
 The functions were renamed to snake_case, for example `SWCalibrate` is now `sw_calibrate`, and the old names were
-removed. The Smith-Wilson functions also take the maturities before the rates. The [changelog](changelog.md) lists
-every rename.
+removed. The Smith-Wilson functions also take the maturities before the rates, and the simulators take their model
+parameters by name and have no default values (see [Model parameters](api/index.md#model-parameters)). The
+[changelog](changelog.md) lists every rename.
 
 ## Building this documentation
 

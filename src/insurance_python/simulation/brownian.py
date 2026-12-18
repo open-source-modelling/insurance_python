@@ -4,6 +4,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from .._checks import check_correlation, check_time_grid
 from .._random import RNGLike, as_generator
 
 __all__ = ["correlated_brownian_motion", "BrownianMotion"]
@@ -189,13 +190,9 @@ class BrownianMotion:
         2.0   1.085044  1.264506
         """
         generator = as_generator(rng)
-        if not dt > 0: # also rejects NaN
-            raise ValueError("dt must be positive")
-        steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
-        if steps < 1 or not np.isclose(steps * dt, T):
-            raise ValueError("T must be a positive multiple of dt")
-        if rho is not None and not -1 <= rho <= 1: # a correlation lies between -1 and 1; this also rejects NaN
-            raise ValueError("rho must be a number between -1 and 1")
+        steps = check_time_grid(T, dt) # number of subintervals of length dt
+        if rho is not None:
+            rho = check_correlation("rho", rho)
         time = np.linspace(0, T, steps + 1) # the same time grid as the other simulators
         # A Brownian motion starts at x0 and adds independent normal increments with variance dt. Each path is the cumulative sum
         # of its increments, with x0 put first so that the sums are added in the same order as a step-by-step loop would add them

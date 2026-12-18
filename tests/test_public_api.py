@@ -84,16 +84,47 @@ def test_import_does_not_need_plotting_libraries():
 
 # Every simulator returns a DataFrame indexed by "Time" from 0 to T
 @pytest.mark.parametrize("simulate", [
-    lambda: insurance_python.simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=0),
+    lambda: insurance_python.simulate_black_scholes(S0=100, mu=0.05, sigma=0.3, T=2, dt=0.5, rng=0),
     lambda: insurance_python.BrownianMotion().generate_wiener_process(2, 0.5, rng=0),
     lambda: insurance_python.BrownianMotion().generate_wiener_process(2, 0.5, 0.4, rng=0),
-    lambda: insurance_python.simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 2, 0.5, rng=0),
-    lambda: insurance_python.simulate_vasicek_two_factor(T=2, dt=0.5, rng=0),
-    lambda: insurance_python.simulate_dothan_one_factor(0.1, 1.0, 0.2, 2, 0.5, rng=0),
-    lambda: insurance_python.simulate_hull_white_one_factor(0.1, 0.01, np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]), rng=0),
+    lambda: insurance_python.simulate_vasicek_one_factor(r0=0.1, a=1.0, b=0.1, sigma=0.02, T=2, dt=0.5, rng=0),
+    lambda: insurance_python.simulate_vasicek_two_factor(r0_real=0.1, r0_inflation=0.1, a_real=1.0, a_inflation=1.0, b_real=0.1, b_inflation=0.1, sigma_real=0.2, sigma_inflation=0.2, rho=0.5, T=2, dt=0.5, rng=0),
+    lambda: insurance_python.simulate_dothan_one_factor(r0=0.1, mu=-1.0, sigma=0.2, T=2, dt=0.5, rng=0),
+    lambda: insurance_python.simulate_hull_white_one_factor(np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]), a=0.1, sigma=0.01, rng=0),
 ])
 def test_simulators_return_dataframe_indexed_by_time(simulate):
     out = simulate()
     assert isinstance(out, pd.DataFrame)
     assert out.index.name == "Time"
     assert out.index[-1] == pytest.approx(2)
+
+
+# Every simulator takes its model parameters by name, has no default values for them, and names the parameter and
+# its value in the error for a value that is not allowed
+SIMULATORS = {
+    "simulate_vasicek_one_factor": dict(r0=0.1, a=1.0, b=0.1, sigma=0.02, T=2, dt=0.5),
+    "simulate_vasicek_two_factor": dict(r0_real=0.01, r0_inflation=0.02, a_real=1.0, a_inflation=0.5, b_real=0.01,
+                                        b_inflation=0.02, sigma_real=0.01, sigma_inflation=0.01, rho=0.5, T=2, dt=0.5),
+    "simulate_dothan_one_factor": dict(r0=0.1, mu=-1.0, sigma=0.2, T=2, dt=0.5),
+    "simulate_black_scholes": dict(S0=100, mu=0.05, sigma=0.3, T=2, dt=0.5),
+}
+
+@pytest.mark.parametrize("name", SIMULATORS)
+def test_simulator_parameters_are_keyword_only_and_required(name):
+    simulate, params = getattr(insurance_python, name), SIMULATORS[name]
+    assert isinstance(simulate(**params, rng=0), pd.DataFrame)
+    with pytest.raises(TypeError):
+        simulate(*params.values())
+    for missing in params:
+        with pytest.raises(TypeError, match=missing):
+            simulate(**{k: v for k, v in params.items() if k != missing})
+
+@pytest.mark.parametrize("name", SIMULATORS)
+def test_simulators_check_the_time_grid_the_same_way(name):
+    simulate, params = getattr(insurance_python, name), SIMULATORS[name]
+    with pytest.raises(ValueError, match=r"dt must be positive\. Got 0"):
+        simulate(**{**params, "dt": 0})
+    with pytest.raises(ValueError, match=r"T must be positive\. Got -1"):
+        simulate(**{**params, "T": -1})
+    with pytest.raises(ValueError, match="T must be a positive multiple of dt"):
+        simulate(**{**params, "T": 1.25})

@@ -17,6 +17,20 @@ $$
 
 [`simulate_black_scholes`][insurance_python.simulate_black_scholes] simulates a path of the price exactly.
 
+## Parameters
+
+All parameters are keyword-only and have no default values.
+
+| Parameter | Meaning | Allowed values |
+|-----------|---------|----------------|
+| `S0` | price today | positive |
+| `mu` | drift rate, for example the risk-free rate under the risk-neutral measure | any finite number |
+| `sigma` | volatility of the returns | non-negative; 0 gives $S_0 e^{\mu t}$ |
+| `T`, `dt` | end of the simulation and time step, in years | positive, and `T` a multiple of `dt` |
+| `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+
+Other values, NaN or infinity raise a `ValueError` that names the parameter.
+
 ## Example
 
 A stock worth 100 today, with drift 5% and volatility 30%, simulated for 10 years in half-year steps:
@@ -30,7 +44,7 @@ sigma = 0.3  # volatility
 T = 10       # years
 dt = 0.5     # half-year steps
 
-print(simulate_black_scholes(S0, mu, sigma, T, dt, rng=1).head())
+print(simulate_black_scholes(S0=S0, mu=mu, sigma=sigma, T=T, dt=dt, rng=1).head())
 ```
 
 ```text
@@ -57,7 +71,7 @@ S0, mu, sigma, T, dt = 100, 0.05, 0.3, 10, 0.5
 rng = np.random.default_rng(1)  # one generator shared by all scenarios
 n_scenarios = 20000
 
-final_prices = np.array([simulate_black_scholes(S0, mu, sigma, T, dt, rng=rng).iloc[-1, 0] for _ in range(n_scenarios)])
+final_prices = np.array([simulate_black_scholes(S0=S0, mu=mu, sigma=sigma, T=T, dt=dt, rng=rng).iloc[-1, 0] for _ in range(n_scenarios)])
 print(round(np.mean(final_prices) / np.exp(mu * T), 1))  # discounted mean, close to S0 = 100
 ```
 

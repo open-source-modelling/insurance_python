@@ -26,6 +26,18 @@ $$
 
 (Brigo and Mercurio, Interest Rate Models, section 3.3).
 
+## Parameters
+
+| Parameter | Meaning | Allowed values |
+|-----------|---------|----------------|
+| `t` | times in years from today at which the rate is simulated, first argument | non-negative, strictly increasing |
+| `f` | today's instantaneous forward rates $f(0, t)$ at those times, second argument | finite numbers, one per time |
+| `a` | speed of mean reversion, keyword-only | positive; `a = 0` is a different model (Ho-Lee) |
+| `sigma` | absolute volatility, in units of the rate, keyword-only | non-negative; 0 gives the forward curve |
+| `rng` | source of random numbers (optional) | see [Random numbers](../api/index.md#random-numbers) |
+
+`a` and `sigma` have no default values. Other values, NaN or infinity raise a `ValueError` that names the parameter.
+
 Today's short rate is not an input: in the Hull-White model it equals the instantaneous forward rate for maturity 0,
 $f(0,0)$, which is the first element of `f` when the times start at 0. Any other starting value would make the
 model miss today's term structure.
@@ -44,7 +56,7 @@ forwards = np.full(11, 0.03)  # flat forward curve of 3%, so today's short rate 
 sigma = 0.01                  # absolute volatility, about 1 percentage point a year
 a = 0.04                      # speed of mean reversion
 
-out = simulate_hull_white_one_factor(a, sigma, time, forwards, rng=1)
+out = simulate_hull_white_one_factor(time, forwards, a=a, sigma=sigma, rng=1)
 
 # A bank account that starts at 1 and earns the simulated short rate (the rate at the start of each year)
 bank_account = np.insert(np.exp(np.cumsum(out["Interest Rate"].values[:-1] * np.diff(time))), 0, 1)

@@ -1,41 +1,49 @@
 """Vasicek models of interest rates: one factor, and two factors (real rate and inflation)."""
 
-from typing import Sequence
-
 import numpy as np
 import pandas as pd
 
+from .._checks import check_correlation, check_finite, check_non_negative, check_time_grid
 from .._random import RNGLike, as_generator
 from ..simulation.brownian import BrownianMotion
 
 __all__ = ["simulate_vasicek_one_factor", "simulate_vasicek_two_factor"]
 
-def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.1, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng: RNGLike = None) -> pd.DataFrame:
+
+def _integral_of_exp(k: float, dt: float) -> float:
+    """Integral of exp(-k * u) du from 0 to dt, also for k = 0."""
+    return float(dt if k == 0 else (1 - np.exp(-k * dt)) / k)
+
+
+def simulate_vasicek_one_factor(*, r0: float, a: float, b: float, sigma: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate a path of the short rate with the one-factor Vasicek model.
 
-    The rate follows ``dr = a * (lam - r) * dt + sigma * dW`` and is simulated with its exact transition
+    The rate follows ``dr = a * (b - r) * dt + sigma * dW`` and is simulated with its exact transition
     distribution, so the result does not depend on the size of ``dt``.
 
     Parameters
     ----------
-    r0 : float, default 0.1
+    r0 : float
         Starting rate. It can be negative.
-    a : float, default 1.0
-        Speed of mean reversion: how fast paths return towards ``lam``. It must be positive.
-    lam : float, default 0.1
+    a : float
+        Speed of mean reversion: how fast paths return towards ``b``. It must be non-negative; ``a = 0`` gives a
+        Brownian motion without mean reversion, ``r(t) = r0 + sigma * W(t)``.
+    b : float
         Long-term mean level of the rate. It can be negative.
-    sigma : float, default 0.2
+    sigma : float
         Absolute volatility of the rate, in units of the rate: 0.01 means changes of about 1 percentage point a year.
         It must be non-negative; 0 gives the deterministic path.
-    T : float, default 52
+    T : float
         End of the simulation, in years. It must be positive.
-    dt : float, default 0.1
+    dt : float
         Time step, in years. ``T`` must be a multiple of ``dt``.
     rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
         NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
         still makes results reproducible.
+
+    All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------
@@ -45,8 +53,8 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     Raises
     ------
     ValueError
-        If ``a``, ``T`` or ``dt`` is not positive, ``sigma`` is negative, ``T`` is not a multiple of ``dt``,
-        or an input is NaN or infinite.
+        If ``r0`` or ``b`` is NaN or infinite, ``a`` or ``sigma`` is negative, NaN or infinite, ``T`` or ``dt`` is
+        not positive, or ``T`` is not a multiple of ``dt``.
 
     References
     ----------
@@ -58,7 +66,7 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     simulated for 10 years in half-year steps:
 
     >>> from insurance_python import simulate_vasicek_one_factor
-    >>> simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 10, 0.5, rng=1).head()
+    >>> simulate_vasicek_one_factor(r0=0.1, a=1.0, b=0.1, sigma=0.02, T=10, dt=0.5, rng=1).head()
           Interest Rate
     Time
     0.0        0.100000
@@ -67,27 +75,26 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     1.5        0.110748
     2.0        0.091867
     """
-    
+
     generator = as_generator(rng)
-    if not (np.isfinite(r0) and np.isfinite(lam)):
-        raise ValueError("r0 and lam must be finite numbers")
-    if not 0 < a < np.inf: # also rejects NaN
-        raise ValueError("a must be positive") # a = 0 is a Brownian motion without mean reversion, which needs other formulas
-    if not 0 <= sigma < np.inf: # also rejects NaN
-        raise ValueError("sigma must be non-negative")
-    if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
-        raise ValueError("T and dt must be positive numbers")
-    steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
-    if steps < 1 or not np.isclose(steps * dt, T):
-        raise ValueError("T must be a positive multiple of dt")
+    r0 = check_finite("r0", r0)
+    b = check_finite("b", b)
+    a = check_non_negative("a", a) # a negative speed makes the rate drift away from b instead of reverting to it
+    sigma = check_non_negative("sigma", sigma)
+    steps = check_time_grid(T, dt)
     N = steps + 1 # number of end-points of subintervals of length dt between 0 and max modelling time T
 
     time, delta_t = np.linspace(0, T, num = N, retstep = True)
 
+    # Exact step: the rate decays towards b by exp(-a*delta_t) and receives normal noise with variance
+    # sigma^2 * (1 - exp(-2*a*delta_t)) / (2*a), which is sigma^2 * delta_t when a = 0
+    decay = np.exp(-a * delta_t)
+    noise_sd = sigma * np.sqrt(_integral_of_exp(2 * a, delta_t))
+
     r = np.ones(N) * r0
 
     for t in range(1,N):
-        r[t] = r[t-1] * np.exp(-a*delta_t)+lam*(1-np.exp(-a*delta_t))+sigma*np.sqrt((1-np.exp(-2*a*delta_t))/(2*a))* generator.normal(loc = 0,scale = 1)
+        r[t] = r[t-1] * decay + b * (1 - decay) + noise_sd * generator.normal(loc = 0,scale = 1)
 
     data = {'Time' : time, 'Interest Rate' : r}
 
@@ -96,7 +103,9 @@ def simulate_vasicek_one_factor(r0: float = 0.1, a: float = 1.0, lam: float = 0.
     return interest_rate_simulation
 
 
-def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[float] = (1.0, 1.0), b: Sequence[float] = (0.1, 0.1), sigma: Sequence[float] = (0.2, 0.2), rho: float = 0.5, T: float = 52, dt: float = 0.1, rng: RNGLike = None) -> pd.DataFrame:
+def simulate_vasicek_two_factor(*, r0_real: float, r0_inflation: float, a_real: float, a_inflation: float,
+                                b_real: float, b_inflation: float, sigma_real: float, sigma_inflation: float,
+                                rho: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate the real and nominal short rate with a two-factor Vasicek model.
 
@@ -106,24 +115,28 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
 
     Parameters
     ----------
-    r0 : sequence of 2 floats, default (0.1, 0.1)
-        Starting values of the real rate and of inflation.
-    a : sequence of 2 floats, default (1.0, 1.0)
-        Speeds of mean reversion of the two processes. They must be non-negative.
-    b : sequence of 2 floats, default (0.1, 0.1)
-        Long-term mean levels of the two processes.
-    sigma : sequence of 2 floats, default (0.2, 0.2)
-        Absolute volatilities of the two processes. They must be non-negative.
-    rho : float, default 0.5
+    r0_real, r0_inflation : float
+        Starting values of the real rate and of inflation. They can be negative.
+    a_real, a_inflation : float
+        Speeds of mean reversion of the two processes. They must be non-negative; 0 gives a Brownian motion without
+        mean reversion.
+    b_real, b_inflation : float
+        Long-term mean levels of the two processes. They can be negative.
+    sigma_real, sigma_inflation : float
+        Absolute volatilities of the two processes, in units of the rate: 0.01 means changes of about 1 percentage
+        point a year. They must be non-negative.
+    rho : float
         Correlation of the two Brownian motions, between -1 and 1.
-    T : float, default 52
-        End of the simulation, in years.
-    dt : float, default 0.1
+    T : float
+        End of the simulation, in years. It must be positive.
+    dt : float
         Time step, in years. ``T`` must be a multiple of ``dt``.
     rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
         NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
         still makes results reproducible.
+
+    All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------
@@ -134,13 +147,16 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     Raises
     ------
     ValueError
-        If ``r0``, ``a``, ``b`` or ``sigma`` does not have 2 elements, ``rho`` is not between -1 and 1, ``dt`` is
-        not positive, ``a`` or ``sigma`` is negative, or ``T`` is not a multiple of ``dt``.
+        If a starting value or long-term mean is NaN or infinite, a speed or volatility is negative, NaN or
+        infinite, ``rho`` is not between -1 and 1, ``T`` or ``dt`` is not positive, or ``T`` is not a multiple of
+        ``dt``.
 
     Examples
     --------
     >>> from insurance_python import simulate_vasicek_two_factor
-    >>> simulate_vasicek_two_factor([0.01, 0.02], [1.0, 0.5], [0.01, 0.02], [0.01, 0.01], 0.5, 2, 0.5, rng=1)
+    >>> simulate_vasicek_two_factor(r0_real=0.01, r0_inflation=0.02, a_real=1.0, a_inflation=0.5,
+    ...                             b_real=0.01, b_inflation=0.02, sigma_real=0.01, sigma_inflation=0.01,
+    ...                             rho=0.5, T=2, dt=0.5, rng=1)
           Real Interest Rate  Nominal Interest Rate
     Time
     0.0             0.010000               0.030000
@@ -150,43 +166,28 @@ def simulate_vasicek_two_factor(r0: Sequence[float] = (0.1, 0.1), a: Sequence[fl
     2.0             0.011185               0.035711
     """
     generator = as_generator(rng)
-    for name, value in [("r0", r0), ("a", a), ("b", b), ("sigma", sigma)]: # a third element would be ignored without an error
-        if np.size(value) != 2:
-            raise ValueError(f"{name} must have 2 elements, one for the real rate and one for inflation")
-    if rho is None or not -1 <= rho <= 1: # the two processes need a correlation between -1 and 1; this also rejects NaN
-        raise ValueError("rho must be a number between -1 and 1")
-    if not dt > 0: # checked here because N below divides by dt; this also rejects NaN
-        raise ValueError("dt must be positive")
-    for name, value in [("a", a), ("sigma", sigma)]: # a negative speed makes the process drift away from b, a negative volatility flips the sign of its noise
-        if not np.all(np.asarray(value, dtype = float) >= 0): # also rejects NaN
-            raise ValueError(f"{name} must be non-negative")
-
-    N = int(round(T / dt)) + 1  # number of points on the time grid 0, dt, 2*dt, ..., T (generate_wiener_process checks that T is a multiple of dt)
+    r0_e, r0_s = check_finite("r0_real", r0_real), check_finite("r0_inflation", r0_inflation)
+    b_e, b_s = check_finite("b_real", b_real), check_finite("b_inflation", b_inflation)
+    # a negative speed makes the process drift away from b, a negative volatility flips the sign of its noise
+    a_e, a_s = check_non_negative("a_real", a_real), check_non_negative("a_inflation", a_inflation)
+    sigma_e, sigma_s = check_non_negative("sigma_real", sigma_real), check_non_negative("sigma_inflation", sigma_inflation)
+    rho = check_correlation("rho", rho)
+    N = check_time_grid(T, dt) + 1  # number of points on the time grid 0, dt, 2*dt, ..., T
 
     time, delta_t = np.linspace(0, T, num = N, retstep = True) # time is a series from 0 to T with step dt
-
-    a_e, a_s = a[0], a[1]
-
-    b_e, b_s = b[0], b[1]
-
-    sigma_e, sigma_s = sigma[0], sigma[1]
 
     # Exact discretisation of the two Vasicek processes, as in the one factor model. Over a step delta_t each process
     # decays towards its mean by exp(-a*delta_t) and receives normal noise with variance sigma^2 * (1 - exp(-2*a*delta_t)) / (2*a).
     # The noise of the two processes has covariance rho * sigma_e * sigma_s * (1 - exp(-(a_e+a_s)*delta_t)) / (a_e+a_s).
-    def integral_of_exp(k: float) -> float: # integral of exp(-k*u) du from 0 to delta_t
-        return float(delta_t if k == 0 else (1 - np.exp(-k * delta_t)) / k)
-
-    var_e, var_s = integral_of_exp(2 * a_e), integral_of_exp(2 * a_s) # variance of the noise of each process divided by sigma^2
-    rho_noise = rho * integral_of_exp(a_e + a_s) / np.sqrt(var_e * var_s) # correlation of the noise of the two processes, equal to rho if a_e = a_s
-
+    var_e, var_s = _integral_of_exp(2 * a_e, delta_t), _integral_of_exp(2 * a_s, delta_t) # variance of the noise of each process divided by sigma^2
+    rho_noise = rho * _integral_of_exp(a_e + a_s, delta_t) / np.sqrt(var_e * var_s) # correlation of the noise of the two processes, equal to rho if a_e = a_s
     wiener_process = BrownianMotion().generate_wiener_process(T, dt, rho_noise, rng=generator) # Sample paths of two Wiener processes (Brownian motions) whose increments have correlation rho_noise
 
     # The increments of the Brownian motions have variance delta_t; rescaling them gives the exact noise of each process
     noise_e = sigma_e * np.sqrt(var_e / delta_t) * np.diff(wiener_process['W1'].to_numpy())
     noise_s = sigma_s * np.sqrt(var_s / delta_t) * np.diff(wiener_process['W2'].to_numpy())
 
-    r_e, s = np.ones(N) * r0[0], np.ones(N) * r0[1]
+    r_e, s = np.ones(N) * r0_e, np.ones(N) * r0_s
 
     decay_e, decay_s = np.exp(-a_e * delta_t), np.exp(-a_s * delta_t)
 

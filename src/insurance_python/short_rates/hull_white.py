@@ -4,11 +4,12 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from .._checks import check_non_negative, check_positive
 from .._random import RNGLike, as_generator
 
 __all__ = ["simulate_hull_white_one_factor"]
 
-def simulate_hull_white_one_factor(a: float, sigma: float, t: npt.ArrayLike, f: npt.ArrayLike, rng: RNGLike = None) ->pd.DataFrame:
+def simulate_hull_white_one_factor(t: npt.ArrayLike, f: npt.ArrayLike, *, a: float, sigma: float, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate a path of the short rate with the one-factor Hull-White model.
 
@@ -19,16 +20,17 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t: npt.ArrayLike, f: 
 
     Parameters
     ----------
-    a : float
-        Speed of mean reversion. It must be positive: deviations from ``alpha(t)`` die out like ``exp(-a * t)``.
-    sigma : float
-        Absolute volatility of the short rate, in units of the rate: 0.01 means changes of about 1 percentage
-        point a year.
     t : array_like
         Times, in years from today, at which the rate is simulated. They must be non-negative and strictly
         increasing. With ``t[0] = 0`` the first value is today's short rate ``f(0, 0)``.
     f : array_like
         Today's instantaneous forward rates ``f(0, t)`` at the times ``t``.
+    a : float
+        Speed of mean reversion. It must be positive: deviations from ``alpha(t)`` die out like ``exp(-a * t)``.
+        Keyword-only.
+    sigma : float
+        Absolute volatility of the short rate, in units of the rate: 0.01 means changes of about 1 percentage
+        point a year. It must be non-negative; 0 gives the forward curve. Keyword-only.
     rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
         NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
@@ -42,8 +44,8 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t: npt.ArrayLike, f: 
     Raises
     ------
     ValueError
-        If ``a`` is not positive, ``t`` and ``f`` are not non-empty one-dimensional arrays of the same length,
-        or ``t`` is negative or not strictly increasing.
+        If ``a`` is not positive, ``sigma`` is negative, ``t`` and ``f`` are not non-empty one-dimensional arrays
+        of the same length, contain NaN or infinite values, or ``t`` is negative or not strictly increasing.
 
     References
     ----------
@@ -55,7 +57,7 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t: npt.ArrayLike, f: 
 
     >>> import numpy as np
     >>> from insurance_python import simulate_hull_white_one_factor
-    >>> simulate_hull_white_one_factor(0.04, 0.01, np.arange(0, 5), np.full(5, 0.03), rng=1)
+    >>> simulate_hull_white_one_factor(np.arange(0, 5), np.full(5, 0.03), a=0.04, sigma=0.01, rng=1)
           Interest Rate
     Time
     0.0        0.030000
@@ -66,12 +68,14 @@ def simulate_hull_white_one_factor(a: float, sigma: float, t: npt.ArrayLike, f: 
     """
 
     generator = as_generator(rng)
-    if not a > 0:
-        raise ValueError("a must be positive") # a = 0 is a different model (Ho-Lee) that needs other formulas
+    a = check_positive("a", a) # a = 0 is a different model (Ho-Lee) that needs other formulas
+    sigma = check_non_negative("sigma", sigma)
     t = np.asarray(t, dtype=float)
     f = np.asarray(f, dtype=float)
     if t.ndim != 1 or t.size == 0 or t.shape != f.shape:
         raise ValueError("t and f must be non-empty one-dimensional arrays of the same length")
+    if not (np.all(np.isfinite(t)) and np.all(np.isfinite(f))):
+        raise ValueError("t and f must be finite numbers")
     if t[0] < 0 or np.any(np.diff(t) <= 0):
         raise ValueError("t must be non-negative and strictly increasing")
 

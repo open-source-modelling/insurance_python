@@ -1,7 +1,6 @@
 """Monte Carlo price of a zero-coupon bond under the two-factor Vasicek model."""
 
 import numpy as np
-from collections.abc import Sequence 
 
 from .._random import RNGLike, as_generator
 from ..short_rates.vasicek import simulate_vasicek_two_factor
@@ -26,7 +25,8 @@ class ZeroCouponBond:
     --------
     >>> from insurance_python import ZeroCouponBond
     >>> bond = ZeroCouponBond(1)
-    >>> price = bond.price([0.01, 0.02], [1.0, 0.5], [0.01, 0.02], [0.01, 0.01], 0.5, 1, 0.1, 1000, rng=1)
+    >>> price = bond.price(r0_real=0.01, r0_inflation=0.02, a_real=1.0, a_inflation=0.5, b_real=0.01, b_inflation=0.02,
+    ...                    sigma_real=0.01, sigma_inflation=0.01, rho=0.5, T=1, dt=0.1, n_scenarios=1000, rng=1)
     >>> round(float(price), 4)
     0.971
     """
@@ -36,7 +36,9 @@ class ZeroCouponBond:
             raise ValueError("The maturity of the bond must be positive")
         self._T = maturity
 
-    def price(self, r0: Sequence[float], a: Sequence[float], b: Sequence[float], sigma: Sequence[float], rho: float, T: float, dt: float, n_scenarios: int, rng: RNGLike = None) -> float:
+    def price(self, *, r0_real: float, r0_inflation: float, a_real: float, a_inflation: float,
+              b_real: float, b_inflation: float, sigma_real: float, sigma_inflation: float,
+              rho: float, T: float, dt: float, n_scenarios: int, rng: RNGLike = None) -> float:
         """
         Monte Carlo price of the bond.
 
@@ -46,9 +48,10 @@ class ZeroCouponBond:
 
         Parameters
         ----------
-        r0, a, b, sigma, rho, T, dt
-            Parameters of [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor].
-            ``T`` must be at least the maturity of the bond, and the maturity must be a multiple of ``dt``.
+        r0_real, r0_inflation, a_real, a_inflation, b_real, b_inflation, sigma_real, sigma_inflation, rho, T, dt
+            Parameters of [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor], with the
+            same names and checks. ``T`` must be at least the maturity of the bond, and the maturity must be a
+            multiple of ``dt``.
         n_scenarios : int
             Number of scenarios. It must be at least 1.
         rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
@@ -56,6 +59,8 @@ class ZeroCouponBond:
             NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
             still makes results reproducible.
             All scenarios are drawn from one stream of random numbers.
+
+        All arguments are keyword-only.
 
         Returns
         -------
@@ -67,8 +72,9 @@ class ZeroCouponBond:
         TypeError
             If ``n_scenarios`` is not an integer.
         ValueError
-            If ``n_scenarios`` is below 1, ``dt`` is not positive, ``T`` is shorter than the maturity, or the maturity is
-            not a multiple of ``dt``.
+            If ``n_scenarios`` is below 1, ``dt`` is not positive, ``T`` is shorter than the maturity, the maturity is
+            not a multiple of ``dt``, or a model parameter is not valid for
+            [`simulate_vasicek_two_factor`][insurance_python.simulate_vasicek_two_factor].
 
         Notes
         -----
@@ -92,7 +98,10 @@ class ZeroCouponBond:
 
         discount_factors = np.zeros(n_scenarios)
         for i in range(n_scenarios):
-            simulation = simulate_vasicek_two_factor(r0, a, b, sigma, rho, T, dt, rng=generator)
+            simulation = simulate_vasicek_two_factor(r0_real=r0_real, r0_inflation=r0_inflation, a_real=a_real,
+                                                     a_inflation=a_inflation, b_real=b_real, b_inflation=b_inflation,
+                                                     sigma_real=sigma_real, sigma_inflation=sigma_inflation,
+                                                     rho=rho, T=T, dt=dt, rng=generator)
             # The bond pays a nominal amount, so it is discounted with the nominal rate up to its maturity
             nominal_rate = simulation['Nominal Interest Rate'].to_numpy()[:steps_to_maturity + 1]
             time = simulation.index.to_numpy()[:steps_to_maturity + 1]

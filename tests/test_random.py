@@ -7,15 +7,15 @@ import insurance_python as ip
 
 # Each entry draws random numbers through the function and returns them as an array
 CALLS = {
-    "simulate_black_scholes": lambda rng: ip.simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=rng).values,
+    "simulate_black_scholes": lambda rng: ip.simulate_black_scholes(S0=100, mu=0.05, sigma=0.3, T=2, dt=0.5, rng=rng).values,
     "correlated_brownian_motion": lambda rng: ip.correlated_brownian_motion([1, 2], np.array([[1, 0.8], [0.8, 3]]), 5, rng=rng),
     "BrownianMotion.generate_wiener_process": lambda rng: ip.BrownianMotion().generate_wiener_process(1, 0.1, 0.4, rng=rng).values,
-    "simulate_vasicek_one_factor": lambda rng: ip.simulate_vasicek_one_factor(0.1, 1.0, 0.1, 0.02, 2, 0.5, rng=rng).values,
-    "simulate_vasicek_two_factor": lambda rng: ip.simulate_vasicek_two_factor(T=2, dt=0.5, rng=rng).values,
-    "simulate_hull_white_one_factor": lambda rng: ip.simulate_hull_white_one_factor(0.1, 0.01, np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]), rng=rng).values,
-    "simulate_dothan_one_factor": lambda rng: ip.simulate_dothan_one_factor(0.1, 1.0, 0.2, 2, 0.5, rng=rng).values,
+    "simulate_vasicek_one_factor": lambda rng: ip.simulate_vasicek_one_factor(r0=0.1, a=1.0, b=0.1, sigma=0.02, T=2, dt=0.5, rng=rng).values,
+    "simulate_vasicek_two_factor": lambda rng: ip.simulate_vasicek_two_factor(r0_real=0.1, r0_inflation=0.1, a_real=1.0, a_inflation=1.0, b_real=0.1, b_inflation=0.1, sigma_real=0.2, sigma_inflation=0.2, rho=0.5, T=2, dt=0.5, rng=rng).values,
+    "simulate_hull_white_one_factor": lambda rng: ip.simulate_hull_white_one_factor(np.array([0.0, 1.0, 2.0]), np.array([0.025, 0.03, 0.035]), a=0.1, sigma=0.01, rng=rng).values,
+    "simulate_dothan_one_factor": lambda rng: ip.simulate_dothan_one_factor(r0=0.1, mu=-1.0, sigma=0.2, T=2, dt=0.5, rng=rng).values,
     "stationary_bootstrap": lambda rng: ip.stationary_bootstrap(np.arange(10.0), 3.0, 20, rng=rng),
-    "ZeroCouponBond.price": lambda rng: np.array([ip.ZeroCouponBond(1).price([0.01, 0.02], [1.0, 1.0], [0.01, 0.02], [0.05, 0.04], 0.5, 1, 0.1, 5, rng=rng)]),
+    "ZeroCouponBond.price": lambda rng: np.array([ip.ZeroCouponBond(1).price(r0_real=0.01, r0_inflation=0.02, a_real=1.0, a_inflation=1.0, b_real=0.01, b_inflation=0.02, sigma_real=0.05, sigma_inflation=0.04, rho=0.5, T=1, dt=0.1, n_scenarios=5, rng=rng)]),
     "SSA.forecast": lambda rng: ip.SSA(np.sin(np.arange(60) / 3) + np.arange(60) / 30, 12, rng=rng).forecast(2, 3, n_samples=10).samples,
 }
 
@@ -62,4 +62,4 @@ def test_without_rng_np_random_seed_still_works(name):
 @pytest.mark.parametrize("rng", [1.5, "1", True, np.random.RandomState(0)])
 def test_invalid_rng_raises(rng):
     with pytest.raises(TypeError, match="rng must be"):
-        ip.simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=rng)
+        ip.simulate_black_scholes(S0=100, mu=0.05, sigma=0.3, T=2, dt=0.5, rng=rng)

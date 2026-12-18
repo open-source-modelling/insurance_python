@@ -3,11 +3,12 @@
 import numpy as np
 import pandas as pd
 
+from .._checks import check_finite, check_non_negative, check_positive, check_time_grid
 from .._random import RNGLike, as_generator
 
 __all__ = ["simulate_black_scholes"]
 
-def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
+def simulate_black_scholes(*, S0: float, mu: float, sigma: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate a path of a stock price with the Black-Scholes model.
 
@@ -39,7 +40,8 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     Raises
     ------
     ValueError
-        If ``T`` or ``dt`` is not positive, or ``T`` is not a multiple of ``dt``.
+        If ``S0`` is not positive, ``mu`` is NaN or infinite, ``sigma`` is negative, NaN or infinite, ``T`` or
+        ``dt`` is not positive, or ``T`` is not a multiple of ``dt``.
 
     References
     ----------
@@ -50,7 +52,7 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     A stock worth 100 today, drift 5% and volatility 30%, simulated for 2 years in half-year steps:
 
     >>> from insurance_python import simulate_black_scholes
-    >>> simulate_black_scholes(100, 0.05, 0.3, 2, 0.5, rng=1)
+    >>> simulate_black_scholes(S0=100, mu=0.05, sigma=0.3, T=2, dt=0.5, rng=1)
                Price
     Time
     0.0   100.000000
@@ -60,12 +62,10 @@ def simulate_black_scholes(S0: float, mu: float, sigma: float, T: float, dt: flo
     2.0   105.259222
     """
     generator = as_generator(rng)
-    if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
-        raise ValueError("T and dt must be positive numbers")
-
-    N = int(round(T / dt))  # number of steps. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
-    if N < 1 or not np.isclose(N * dt, T):
-        raise ValueError("T must be a positive multiple of dt")
+    S0 = check_positive("S0", S0)
+    mu = check_finite("mu", mu)
+    sigma = check_non_negative("sigma", sigma)
+    N = check_time_grid(T, dt)  # number of steps
     time = np.linspace(0, T, N + 1)
     
     # Generate random shocks with standard deviation adjusted by sqrt(dt)

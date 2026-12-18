@@ -3,34 +3,39 @@
 import numpy as np
 import pandas as pd
 
+from .._checks import check_finite, check_non_negative, check_positive, check_time_grid
 from .._random import RNGLike, as_generator
 
 __all__ = ["simulate_dothan_one_factor"]
 
-def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0.2, T: float = 52, dt: float = 0.1, rng: RNGLike = None) -> pd.DataFrame:
+def simulate_dothan_one_factor(*, r0: float, mu: float, sigma: float, T: float, dt: float, rng: RNGLike = None) -> pd.DataFrame:
     """
     Simulate a path of the short rate with the one-factor Dothan model.
 
-    The rate follows the geometric Brownian motion ``dr = -a * r * dt + sigma * r * dW``. It is simulated exactly,
-    ``r(t + dt) = r(t) * exp((-a - sigma^2 / 2) * dt + sigma * sqrt(dt) * Z)`` with Z standard normal, so the
-    rate stays positive.
+    The rate follows the geometric Brownian motion ``dr = mu * r * dt + sigma * r * dW``, the same dynamics as the
+    stock price in [`simulate_black_scholes`][insurance_python.simulate_black_scholes]. It is simulated exactly,
+    ``r(t + dt) = r(t) * exp((mu - sigma^2 / 2) * dt + sigma * sqrt(dt) * Z)`` with Z standard normal, so the
+    rate stays positive and its expected value is ``r0 * exp(mu * t)``.
 
     Parameters
     ----------
-    r0 : float, default 0.1
-        Starting rate.
-    a : float, default 1.0
-        Market price of risk. It enters the dynamics as the drift coefficient ``-a``.
-    sigma : float, default 0.2
-        Relative volatility of the rate.
-    T : float, default 52
-        End of the simulation, in years.
-    dt : float, default 0.1
+    r0 : float
+        Starting rate. It must be positive: the rate is a multiple of it.
+    mu : float
+        Drift rate of the short rate. A negative ``mu`` makes the expected rate fall, a positive one makes it rise.
+    sigma : float
+        Relative volatility of the rate: 0.2 means changes of about 20% of the rate a year. It must be
+        non-negative; 0 gives the deterministic path ``r0 * exp(mu * t)``.
+    T : float
+        End of the simulation, in years. It must be positive.
+    dt : float
         Time step, in years. ``T`` must be a multiple of ``dt``.
     rng : None, int, numpy.random.SeedSequence or numpy.random.Generator, optional
         Source of random numbers. An integer seed or a Generator gives reproducible results without changing
         NumPy's global random state. None (the default) uses NumPy's global random state, so ``np.random.seed``
         still makes results reproducible.
+
+    All arguments are keyword-only, and every model parameter must be given: there are no default values.
 
     Returns
     -------
@@ -40,7 +45,8 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     Raises
     ------
     ValueError
-        If ``T`` or ``dt`` is not positive, or ``T`` is not a multiple of ``dt``.
+        If ``r0`` is not positive, ``mu`` is NaN or infinite, ``sigma`` is negative, NaN or infinite, ``T`` or
+        ``dt`` is not positive, or ``T`` is not a multiple of ``dt``.
 
     References
     ----------
@@ -49,7 +55,7 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     Examples
     --------
     >>> from insurance_python import simulate_dothan_one_factor
-    >>> simulate_dothan_one_factor(0.1, 1.0, 0.2, 2, 0.5, rng=1)
+    >>> simulate_dothan_one_factor(r0=0.1, mu=-1.0, sigma=0.2, T=2, dt=0.5, rng=1)
           Interest Rate
     Time
     0.0        0.100000
@@ -59,11 +65,10 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     2.0        0.013365
     """
     generator = as_generator(rng)
-    if not (0 < T < np.inf and 0 < dt < np.inf): # also rejects NaN. A negative T with a negative dt would pass the check below
-        raise ValueError("T and dt must be positive numbers")
-    steps = int(round(T / dt)) # number of subintervals of length dt. round() because e.g. 0.3 / 0.1 = 2.9999999999999996
-    if steps < 1 or not np.isclose(steps * dt, T):
-        raise ValueError("T must be a positive multiple of dt")
+    r0 = check_positive("r0", r0)
+    mu = check_finite("mu", mu)
+    sigma = check_non_negative("sigma", sigma)
+    steps = check_time_grid(T, dt)
     N = steps + 1 # number of end-points of subintervals of length dt between 0 and max modelling time T
 
     time, delta_t = np.linspace(0, T, num = N, retstep = True)
@@ -71,9 +76,9 @@ def simulate_dothan_one_factor(r0: float = 0.1, a: float = 1.0, sigma: float = 0
     r = np.ones(N) * r0
 
     for t in range(1,N):
-        # Exact step of the geometric Brownian motion: lognormal with mean r[t-1] * exp(-a*delta_t) and
-        # variance mean^2 * (exp(sigma^2*delta_t) - 1), the same moments as before but never negative
-        r[t] = r[t-1] * np.exp((-a - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*generator.normal(loc = 0,scale = 1))
+        # Exact step of the geometric Brownian motion: lognormal with mean r[t-1] * exp(mu*delta_t) and
+        # variance mean^2 * (exp(sigma^2*delta_t) - 1), so the rate is never negative
+        r[t] = r[t-1] * np.exp((mu - 0.5*sigma**2)*delta_t + sigma*np.sqrt(delta_t)*generator.normal(loc = 0,scale = 1))
 
     data = {'Time' : time, 'Interest Rate' : r}
 
