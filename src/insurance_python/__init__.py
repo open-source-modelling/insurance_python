@@ -1,5 +1,5 @@
 """Actuarial models in Python."""
-__version__ = "1.1.0.dev0"
+__version__ = "1.1.0"
 
 from .pricing import ZeroCouponBond
 from .resampling import optimal_block_length, stationary_bootstrap
