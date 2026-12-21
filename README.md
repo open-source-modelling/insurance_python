@@ -21,6 +21,8 @@
 <p align="center">
   <a href="https://github.com/open-source-modelling/insurance_python/actions/workflows/tests.yml"><img src="https://github.com/open-source-modelling/insurance_python/actions/workflows/tests.yml/badge.svg" alt="Tests"/></a>
   <a href="https://open-source-modelling.github.io/insurance_python/"><img src="https://github.com/open-source-modelling/insurance_python/actions/workflows/docs.yml/badge.svg" alt="Docs"/></a>
+  <a href="https://pypi.org/project/insurance-python/"><img src="https://img.shields.io/pypi/v/insurance-python" alt="PyPI version"/></a>
+  <a href="https://pypi.org/project/insurance-python/"><img src="https://img.shields.io/pypi/pyversions/insurance-python" alt="Python versions"/></a>
 </p>
 
 
@@ -67,7 +69,23 @@
 
 ## Getting started
 
-The models are an installable Python package, `insurance_python`. Install it from the root of the repository with `pip install -e ".[plot]"` (the `plot` extra adds matplotlib and seaborn, which only the plotting functions of singular spectrum analysis need), then import it:
+The models are published on [PyPI](https://pypi.org/project/insurance-python/) as `insurance-python` and imported as `insurance_python`. Install the latest release with pip (it needs Python 3.11 or later):
+
+```bash
+pip install insurance-python
+```
+
+The plotting functions of singular spectrum analysis also need matplotlib and seaborn, which the `plot` extra installs with `pip install "insurance-python[plot]"`. To upgrade an existing installation, run `pip install --upgrade insurance-python`.
+
+The package includes:
+
+- **Yield curves:** Smith-Wilson (with the calibration of alpha) and Nelson-Siegel-Svensson.
+- **Short-rate models:** Vasicek one-factor and two-factor, Hull-White one-factor and Dothan one-factor.
+- **Simulation:** Black-Scholes and correlated Brownian motion.
+- **Resampling:** the stationary bootstrap, with automatic calibration of the block length.
+- **Time series:** singular spectrum analysis.
+
+After installing, import it:
 
 ```python
 import numpy as np
@@ -89,7 +107,7 @@ mkdocs serve
 
 The functions were renamed to snake_case (for example `SWCalibrate` is now `sw_calibrate`). The old names were removed, so code written for version 1.0.0 needs the new names. The [changelog](https://github.com/open-source-modelling/insurance_python/blob/main/CHANGELOG.md) lists every rename.
 
-The [examples](https://github.com/open-source-modelling/insurance_python/tree/main/examples) folder has scripts, notebooks and data that use the package. Run a script from the root of the repository, for example `python examples/smith_wilson/main.py`.
+The [examples](https://github.com/open-source-modelling/insurance_python/tree/main/examples) folder has scripts, notebooks and data that use the package. Clone the repository, install it with `pip install -e ".[plot]"` and run a script from the root of the repository, for example `python examples/smith_wilson/main.py`.
 
 ## Development
 

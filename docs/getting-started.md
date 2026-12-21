@@ -6,12 +6,19 @@
 pip install insurance-python
 ```
 
-The package needs Python 3.11 or later and installs NumPy, SciPy and pandas. The plotting methods of
+The package is published on [PyPI](https://pypi.org/project/insurance-python/) as `insurance-python` and imported
+as `insurance_python`. It needs Python 3.11 or later and installs NumPy, SciPy and pandas. The plotting methods of
 [singular spectrum analysis](models/singular_spectrum_analysis.md) also need matplotlib and seaborn, which the
 `plot` extra installs:
 
 ```bash
 pip install "insurance-python[plot]"
+```
+
+To upgrade to the latest release:
+
+```bash
+pip install --upgrade insurance-python
 ```
 
 To work on the code, clone the [repository](https://github.com/open-source-modelling/insurance_python) and install

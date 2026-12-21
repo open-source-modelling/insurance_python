@@ -8,6 +8,8 @@ time series analysis. It is maintained by [Open-Source Modelling](https://github
 pip install insurance-python
 ```
 
+The package is published on [PyPI](https://pypi.org/project/insurance-python/).
+
 ```python
 import numpy as np
 from insurance_python import sw_curve
@@ -17,7 +19,7 @@ rates = np.array([0.01, 0.012, 0.015, 0.018, 0.021])
 curve = sw_curve(maturities, rates, np.arange(1, 61), ufr=0.036)  # alpha is calibrated as EIOPA does
 ```
 
-See [Getting started](getting-started.md) for installation options.
+See [Getting started](getting-started.md) for installation options and the [changelog](changelog.md) for what is new.
 
 ## Models
 

@@ -4,9 +4,10 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
-## [Unreleased] - 1.1.0
+## [1.1.0] - 2026-12-21
 
-The models are now one installable Python package, `insurance-python`, imported as `insurance_python`.
+The models are now one installable Python package, `insurance-python`, imported as `insurance_python`, published on
+[PyPI](https://pypi.org/project/insurance-python/1.1.0/). Install it with `pip install insurance-python`.
 
 ### Added
 

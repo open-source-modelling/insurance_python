@@ -21,5 +21,5 @@ keywords:
   - yield-curve
   - python
 license: MIT
-version: "1.0.0"
-date-released: "2026-10-20"
+version: "1.1.0"
+date-released: "2026-12-21"
